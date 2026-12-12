@@ -540,6 +540,7 @@ public final class TodayModel {
     public var pendingPrompt: TodayPrompt? { pendingPrompt(continuing: nil) }
 
     public private(set) var weekReplanReason: String?
+    public private(set) var postMarathonReturnAssessment: PostMarathonReturn.Assessment?
 
     /// While a workout is in progress the hero continues it, so no strength offer is made.
     public func pendingPrompt(continuing workout: WorkoutContinuation?) -> TodayPrompt? {
@@ -554,6 +555,7 @@ public final class TodayModel {
         facts.runEffort = runEffortPrompt != nil
         facts.runOffer = runOffer != nil
         facts.weekReplan = weekReplanReason != nil
+        facts.postMarathonReturn = postMarathonReturnAssessment != nil
         guard showsReadinessCard else { return facts }
         facts.sourceFailure = showsSourceWarning || trainingReadNote != nil
         if symptomAdvice == nil, case .confirmBreak = deloadAdvice?.state { facts.confirmBreak = true }
@@ -1185,6 +1187,7 @@ public final class TodayModel {
         questionProfile = profile
         readiness = assessment.readiness
         weekReplanReason = weekReplan.map { WeekReplanText.leadingReason($0.proposal) }
+        postMarathonReturnAssessment = snapshot.postMarathonReturn(profile: profile, now: now, calendar: calendar)
         deloadAdvice = workouts == nil ? nil : assessment.deload.map {
             DeloadAdvice.make(
                 $0, exercises: snapshot.record.exercises, calendar: calendar, format: format,
@@ -1362,6 +1365,7 @@ public final class TodayModel {
         runPainPrompt = nil
         runEffortPrompt = nil
         deloadFollowUp = nil
+        postMarathonReturnAssessment = nil
     }
 
     private func loadDeloadFollowUp(
