@@ -9,11 +9,18 @@ struct WeekDayKindTests {
         let symbol: String?
         let color: String
         let filled: Bool
+        let dashed: Bool
+        let missed: Bool
+        let impliedRest: Bool
+        let empty: Bool
     }
 
     @Test func everyKindLooksDifferent() {
         let looks = WeekDayKind.allCases.map {
-            Look(symbol: $0.symbolName, color: String(describing: $0.color), filled: $0.isFilled)
+            Look(
+                symbol: $0.symbolName, color: String(describing: $0.color), filled: $0.isFilled, dashed: $0.isOptional,
+                missed: $0.isMissed, impliedRest: $0.isImpliedRest, empty: $0.isEmpty
+            )
         }
         #expect(Set(looks).count == WeekDayKind.allCases.count)
     }
@@ -24,6 +31,8 @@ struct WeekDayKindTests {
         #expect(WeekDayKind.plannedStrength.color == WeekDayKind.strengthDone.color)
         #expect(WeekDayKind.plannedRun.color == WeekDayKind.runDone.color)
         #expect(!WeekDayKind.plannedRun.isFilled && WeekDayKind.runDone.isFilled)
+        #expect(WeekDayKind.plannedOptionalRun.isOptional)
+        #expect(WeekDayKind.plannedOptionalRun.symbolName == WeekDayKind.plannedRun.symbolName)
     }
 
     @Test func strengthAndRunNeverShareASymbolOrColour() {
