@@ -65,6 +65,8 @@ struct TodayWhyTests {
         #expect(result.cards.last?.isGauge == true)
         #expect(result.cards.last?.gaugeValue == 1.6)
         #expect(result.cards.first?.gaugeValue == nil)
+        #expect(result.narrative.contains("hrvBelowBaseline"))
+        #expect(result.narrative.contains("restingHeartRateElevated"))
         // Sleep is in range and no reason: a normal signal, not a card.
         #expect(result.normal.map(\.kind) == [.sleep])
         #expect(result.normalWeight == 1)
@@ -84,9 +86,19 @@ struct TodayWhyTests {
         )
         let result = why(readiness)
         #expect(result.weights.isEmpty)
+        #expect(result.narrative.contains("Your HRV trend is in your usual range."))
         #expect(result.cards.isEmpty)
         #expect(result.normal.map(\.kind) == [.hrv, .sleep, .restingHeartRate])
         #expect(result.normal.first?.value == "50")
+    }
+
+    @Test func highTrendDoesNotPredictPerformanceOrAssumePulseCoverage() {
+        let result = why(Readiness(level: .green, inputs: [
+            .init(input: .hrv(.init(.rmssd, .sleep)), status: .compared, outcome: .above),
+            .init(input: .restingHeartRate, status: .buildingBaseline),
+        ]))
+        #expect(result.narrative.contains("does not predict performance"))
+        #expect(!result.narrative.contains("resting heart rate"))
     }
 
     @Test func missingDataExplainsCoverageInARow() {
@@ -98,6 +110,7 @@ struct TodayWhyTests {
         #expect(result.weights.isEmpty)
         #expect(result.cards.isEmpty)
         #expect(result.normal.isEmpty)
+        #expect(result.narrative.contains("Not enough data yet"))
         let row = result.rows.first { $0.kind == .sourcesAndCoverage }
         #expect(row?.detail == "Still building your usual HRV range.")
     }

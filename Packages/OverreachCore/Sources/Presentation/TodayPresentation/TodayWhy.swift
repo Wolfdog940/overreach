@@ -57,6 +57,8 @@ public struct TodayWhy: Hashable, Sendable {
     }
 
     public let level: ReadinessLevel
+    /// A short, deterministic reading of today's training state, derived from the same verdict and reasons.
+    public let narrative: String
     /// Shown before anything else when the reasons advise skipping training; such a verdict has no signal cards.
     public let safetyText: String?
     /// Segments of the bar, heaviest first. Signals in range are one more, neutral segment (`normalWeight`).
@@ -85,7 +87,9 @@ public struct TodayWhy: Hashable, Sendable {
         let safety = reasons.first { $0.0.advisesSkippingTraining }?.1.text
 
         // Context and "missing data" explain a comparison; they never weigh on the verdict.
-        let weighing = reasons.filter { reason, _ in !reason.isContext && reason != .missingData }
+        let weighing = reasons.filter { reason, line in
+            !reason.isContext && reason != .missingData && line.kind == .supporting
+        }
         let weights = weighing.enumerated().map { index, entry in
             Weight(
                 id: index, title: entry.1.text, weight: weighing.count - index,
@@ -123,9 +127,39 @@ public struct TodayWhy: Hashable, Sendable {
         }
 
         return TodayWhy(
-            level: readiness.level, safetyText: safety, weights: weights, normalWeight: normal.isEmpty ? 0 : 1,
+            level: readiness.level, narrative: narrative(readiness, lines: inputs.lines),
+            safetyText: safety, weights: weights, normalWeight: normal.isEmpty ? 0 : 1,
             cards: cards, normal: normal, rows: rows(inputs, lines: inputs.lines)
         )
+    }
+
+    private static func narrative(_ readiness: Readiness, lines: [ReadinessLine]) -> String {
+        if readiness.level == .unknown { return L10n.text("Not enough data yet to judge today.") }
+        var parts = lines.filter { $0.kind == .supporting }.prefix(2).map(\.text)
+        if readiness.level == .green {
+            parts.append(L10n.text("No recovery signals call for reducing training today."))
+        }
+        if let context = lines.first(where: { $0.kind == .context }) {
+            parts.append(context.text)
+        }
+        if let hrv = readiness.hrvInput, hrv.status == .compared {
+            switch hrv.outcome {
+            case .above:
+                parts.append(L10n.text(
+                    "Your HRV trend is above your usual range. This alone does not predict performance."
+                ))
+            case .within:
+                parts.append(L10n.text("Your HRV trend is in your usual range."))
+            default: break
+            }
+        }
+        if let pulse = readiness.input(.restingHeartRate), pulse.status == .compared, pulse.outcome == .within {
+            parts.append(L10n.text("Your resting heart rate is in your usual range."))
+        }
+        if let sleep = readiness.input(.sleep), sleep.status == .compared, sleep.outcome == .within {
+            parts.append(L10n.text("Last night's sleep did not trigger a short sleep alert."))
+        }
+        return parts.prefix(4).joined(separator: " ")
     }
 
     private static func signalKind(of reason: ReadinessReason) -> TodaySignal.Kind? {
@@ -147,7 +181,7 @@ public struct TodayWhy: Hashable, Sendable {
         if !inputs.sources.isEmpty || inputs.coverageNote != nil {
             rows.append(Row(
                 kind: .sourcesAndCoverage, title: L10n.text("Sources and coverage"),
-                detail: inputs.coverageNote ?? inputs.sources.map(\.title).joined(separator: " · ")
+                detail: inputs.coverageNote ?? inputs.sources.map(\.title).joined(separator: " Â· ")
             ))
         }
         let readings = Set(lines.flatMap(\.readings)).count

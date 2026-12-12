@@ -47,6 +47,7 @@ struct TodayWhyView<Extra: View>: View {
                     .whyCard()
                 }
                 if model.showsTrainingGuidance {
+                    if let heading = model.whyHeading { narrative(why, heading: heading) }
                     if let maintenance = model.maintenanceContext {
                         Text(maintenance).font(.subheadline).whyCard()
                     }
@@ -69,8 +70,25 @@ struct TodayWhyView<Extra: View>: View {
             .frame(maxWidth: .infinity, alignment: .leading)
             .padding(Spacing.medium)
         }
-        .navigationTitle(model.whyTitle)
+        .navigationTitle("Why")
         .inlineNavigationTitle()
+    }
+
+    private func narrative(_ why: TodayWhy, heading: String) -> some View {
+        VStack(alignment: .leading, spacing: Spacing.small) {
+            Text(verbatim: heading)
+                .font(.headline)
+                .accessibilityAddTraits(.isHeader)
+            Text(verbatim: why.narrative)
+                .font(.body)
+                .fixedSize(horizontal: false, vertical: true)
+            Text(verbatim: HealthAdviceText.disclaimer)
+                .font(.footnote)
+                .foregroundStyle(.secondary)
+                .fixedSize(horizontal: false, vertical: true)
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .whyCard(tone: why.level == .red ? .critical : .neutral)
     }
 
     // MARK: What weighs
@@ -83,7 +101,7 @@ struct TodayWhyView<Extra: View>: View {
         if why.normalWeight > 0 {
             segments.append(.init(fraction: Double(why.normalWeight) / total, color: StatusTone.positive.accent))
         }
-        let inRange = L10n.text("In your range")
+        let inRange = L10n.text("Other readings")
         let legend = why.weights.map(\.title) + (why.normalWeight > 0 ? [inRange] : [])
         return VStack(alignment: .leading, spacing: Spacing.small) {
             Text("What weighs").font(.headline).accessibilityAddTraits(.isHeader)
@@ -166,7 +184,7 @@ struct TodayWhyView<Extra: View>: View {
 
     private func normalSignals(_ why: TodayWhy) -> some View {
         VStack(alignment: .leading, spacing: Spacing.small) {
-            Text("In your range").font(.headline).accessibilityAddTraits(.isHeader)
+            Text("Other readings").font(.headline).accessibilityAddTraits(.isHeader)
             LazyVGrid(
                 columns: [GridItem(.adaptive(minimum: 150), spacing: Spacing.small)], spacing: Spacing.small
             ) {

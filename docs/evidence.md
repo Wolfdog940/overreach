@@ -1310,6 +1310,25 @@ least one of HRV or resting HR → red. Subjective and sleep signals alone never
 (no baseline, no sleep, no check-in) → unknown. Phase-aware baselines for naturally cycling users (ADR-0009)
 are not applied yet. All thresholds configurable. Reviewed 2026-11-19.
 
+#### Why narrative review (#652, 2026-12-12)
+
+The decision comes from Today's action. A completed session or logged rest takes precedence over a green
+light. A pending check-in asks for input. Clinical, symptom and limiting pain advice suppress the ordinary
+summary, including when biometrics look reassuring. Unknown coverage gives no exercise prescription.
+Amber and red reuse the existing effort guidance and supporting reasons. The combination remains a coaching
+heuristic. The order and four sentence limit are editorial choices.
+
+- [Manresa-Rocamora et al.](https://pubmed.ncbi.nlm.nih.gov/34639599/) found uncertain performance benefits.
+  Reject using high HRV as clearance or reporting one night as a trend. Require the selected series comparison.
+- [Bosquet et al.](https://pubmed.ncbi.nlm.nih.gov/18308872/) found pulse changes can overlap daily noise.
+  Describe the comparison only. A recorded workout does not establish why a reading changed.
+- [Craven et al.](https://pubmed.ncbi.nlm.nih.gov/35708888/) report variable effects of sleep loss.
+  Passing the short sleep threshold cannot establish adequate sleep or a personal normal range.
+- [Saw et al.](https://pubmed.ncbi.nlm.nih.gov/26423706/) support retaining subjective reports when device
+  measures disagree. Cycle and stress context cannot become independent votes. Retain the escalation in
+  readiness-reported-symptoms and the shared disclaimer. No reviewed study validates individual daily
+  performance forecasts from this combination.
+
 ### `readiness-input-quality` — heuristic
 Data-quality defaults for the readiness inputs (ADR-0032). HRV outside 3–300 ms, resting HR outside 25–150 bpm and
 sleep of 0 h or above 18 h are treated as measurement errors and ignored. Sleep and daytime HRV readings are

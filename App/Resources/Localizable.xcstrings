@@ -13745,6 +13745,23 @@
         }
       }
     },
+    "Last night's sleep did not trigger a short sleep alert.": {
+      "extractionState": "manual",
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "La duración del sueño de anoche no activó la alerta por dormir poco."
+          }
+        },
+        "gl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "A duración do sono de onte á noite non activou a alerta por durmir pouco."
+          }
+        }
+      }
+    },
     "Last session · {1}": {
       "extractionState": "manual",
       "localizations": {
@@ -19113,6 +19130,23 @@
           "stringUnit": {
             "state": "translated",
             "value": "Outras opcións"
+          }
+        }
+      }
+    },
+    "Other readings": {
+      "extractionState": "manual",
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Otras lecturas"
+          }
+        },
+        "gl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Outras lecturas"
           }
         }
       }
@@ -33958,23 +33992,6 @@
         }
       }
     },
-    "Why “{1}”?": {
-      "extractionState": "manual",
-      "localizations": {
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "¿Por qué «{1}»?"
-          }
-        },
-        "gl": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Por que «{1}»?"
-          }
-        }
-      }
-    },
     "Wind": {
       "extractionState": "manual",
       "localizations": {
@@ -34961,6 +34978,40 @@
         }
       }
     },
+    "Your HRV trend is above your usual range. This alone does not predict performance.": {
+      "extractionState": "manual",
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "La tendencia de tu VFC supera tu rango habitual. Por sí sola no predice tu rendimiento."
+          }
+        },
+        "gl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "A tendencia da túa VFC supera o teu rango habitual. Por si soa non predí o teu rendemento."
+          }
+        }
+      }
+    },
+    "Your HRV trend is in your usual range.": {
+      "extractionState": "manual",
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "La tendencia de tu VFC está en tu rango habitual."
+          }
+        },
+        "gl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "A tendencia da túa VFC está no teu rango habitual."
+          }
+        }
+      }
+    },
     "Your OpenWeather free plan.": {
       "extractionState": "manual",
       "localizations": {
@@ -35841,6 +35892,23 @@
           "stringUnit": {
             "state": "translated",
             "value": "O teu semáforo de recuperación está hoxe en {1}."
+          }
+        }
+      }
+    },
+    "Your resting heart rate is in your usual range.": {
+      "extractionState": "manual",
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tu pulso en reposo está en tu rango habitual."
+          }
+        },
+        "gl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "O teu pulso en repouso está no teu rango habitual."
           }
         }
       }
