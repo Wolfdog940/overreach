@@ -6,13 +6,15 @@ import TrendsPresentation
 struct PerformanceProgressView<Plan: View>: View {
     @Environment(\.dynamicTypeSize) private var typeSize
     @Bindable var model: RecoveryProgressModel
+    let onOpenStrengthSession: (UUID) -> Void
     let plan: Plan
     @State private var runningKind: String?
     @State private var liftID: String?
     @State private var strengthMetric: String?
 
-    init(model: RecoveryProgressModel, plan: Plan) {
+    init(model: RecoveryProgressModel, onOpenStrengthSession: @escaping (UUID) -> Void, plan: Plan) {
         self.model = model
+        self.onOpenStrengthSession = onOpenStrengthSession
         self.plan = plan
     }
 
@@ -85,7 +87,9 @@ struct PerformanceProgressView<Plan: View>: View {
                     .frame(minHeight: 44)
                     if let selected {
                         metricPicker("Run type", options: options, selected: selected, binding: $runningKind)
-                        PerformanceSeriesContent(series: selected, showsTitle: false)
+                        PerformanceSeriesContent(
+                            series: selected, showsTitle: false, onOpenStrengthSession: onOpenStrengthSession
+                        )
                     }
                 }
             }
@@ -93,7 +97,7 @@ struct PerformanceProgressView<Plan: View>: View {
                 DisclosureGroup("Heart rate at comparable pace") {
                     VStack(alignment: .leading, spacing: Spacing.small) {
                         if let series = model.comparableHeartRate {
-                            PerformanceSeriesContent(series: series)
+                            PerformanceSeriesContent(series: series, onOpenStrengthSession: onOpenStrengthSession)
                         } else {
                             Text("Compare steady blocks from both periods using the same heart-rate sensor.")
                                 .font(.subheadline).foregroundStyle(.secondary)
@@ -168,7 +172,9 @@ struct PerformanceProgressView<Plan: View>: View {
                         .onChange(of: liftID) { strengthMetric = nil }
 
                         metricPicker("Record", options: series, selected: result, binding: $strengthMetric)
-                        PerformanceSeriesContent(series: result, showsTitle: false)
+                        PerformanceSeriesContent(
+                            series: result, showsTitle: false, onOpenStrengthSession: onOpenStrengthSession
+                        )
                     } else {
                         Text("No results in this period").foregroundStyle(.secondary)
                     }
@@ -210,6 +216,7 @@ struct PerformanceProgressView<Plan: View>: View {
 private struct PerformanceSeriesContent: View {
     let series: PerformanceSeries
     var showsTitle = true
+    let onOpenStrengthSession: (UUID) -> Void
 
     var body: some View {
         VStack(alignment: .leading, spacing: Spacing.small) {
@@ -245,22 +252,37 @@ private struct PerformanceSeriesContent: View {
                 Divider()
                 DisclosureGroup("View sessions") {
                     ForEach(series.points.reversed()) { point in
-                        NavigationLink(value: point.id) {
-                            VStack(alignment: .leading, spacing: Spacing.xSmall) {
-                                Text(point.date, format: .dateTime.day().month().year().hour().minute())
-                                Text(point.valueText).fontWeight(.semibold)
-                                Text(point.detail).font(.subheadline).foregroundStyle(.secondary)
-                                if let source = point.sourceName {
-                                    Text(source).font(.footnote).foregroundStyle(.secondary)
-                                }
-                            }
-                            .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
-                            .accessibilityElement(children: .combine)
-                        }
+                        sessionRow(point)
                     }
                 }
             }
         }
+    }
+
+    @ViewBuilder private func sessionRow(_ point: PerformancePoint) -> some View {
+        if let sessionID = point.id.reportSessionID {
+            Button {
+                onOpenStrengthSession(sessionID)
+            } label: {
+                sessionLabel(point)
+            }
+            .buttonStyle(.plain)
+        } else {
+            NavigationLink(value: point.id) {
+                sessionLabel(point)
+            }
+        }
+    }
+
+    private func sessionLabel(_ point: PerformancePoint) -> some View {
+        VStack(alignment: .leading, spacing: Spacing.xSmall) {
+            Text(point.date, format: .dateTime.day().month().year().hour().minute())
+            Text(point.valueText).fontWeight(.semibold)
+            Text(point.detail).font(.subheadline).foregroundStyle(.secondary)
+            if let source = point.sourceName { Text(source).font(.footnote).foregroundStyle(.secondary) }
+        }
+        .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
+        .accessibilityElement(children: .combine)
     }
 
     private var resultSymbolName: String {
@@ -316,13 +338,24 @@ private struct PerformanceSeriesContent: View {
                     let bounds = geometry[plotFrame]
                     ForEach(series.points) { point in
                         if let position = proxy.position(for: (x: point.date, y: point.value)) {
-                            NavigationLink(value: point.id) {
+                            if let sessionID = point.id.reportSessionID {
+                                Button {
+                                    onOpenStrengthSession(sessionID)
+                                } label: {
+                                    Color.clear.frame(width: 44, height: 44).contentShape(Rectangle())
+                                }
+                                .buttonStyle(.plain)
+                                .accessibilityHidden(true)
+                                .position(x: bounds.minX + position.x, y: bounds.minY + position.y)
+                            } else {
+                                NavigationLink(value: point.id) {
                                 Color.clear.frame(width: 44, height: 44)
                                     .contentShape(Rectangle())
+                                }
+                                .buttonStyle(.plain)
+                                .accessibilityHidden(true)
+                                .position(x: bounds.minX + position.x, y: bounds.minY + position.y)
                             }
-                            .buttonStyle(.plain)
-                            .accessibilityHidden(true)
-                            .position(x: bounds.minX + position.x, y: bounds.minY + position.y)
                         }
                     }
                 }
