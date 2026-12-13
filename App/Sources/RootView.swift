@@ -48,6 +48,7 @@ struct RootView: View {
     @State private var onboardingDestination: OnboardingDestination?
     @State private var showsStrongImport = false
     @State private var showsSettings = false
+    @State private var planDocumentRetryToken = 0
     @AppStorage(AppAppearance.storageKey) private var appearance = AppAppearance.system
     @Environment(\.scenePhase) private var scenePhase
     private let container: AppContainer
@@ -202,6 +203,12 @@ struct RootView: View {
     }
 
     var body: some View {
+        PlanDocumentHost(container: container, importer: planImportModel, retryToken: $planDocumentRetryToken) {
+            appContent
+        }
+    }
+
+    private var appContent: some View {
         tabs
         .preferredColorScheme(appearance.colorScheme)
         .task { await container.refreshRunWeather() }
@@ -223,6 +230,7 @@ struct RootView: View {
         }
         .sheet(isPresented: $whatsNewModel.isPresented, onDismiss: {
             Task { await whatsNewModel.markCurrentAsSeen() }
+            planDocumentRetryToken += 1
         }) {
             WhatsNewView(model: whatsNewModel)
         }
@@ -293,6 +301,9 @@ struct RootView: View {
                 Text(message)
             }
         }
+        .onChange(of: garminModel.isPresented) {
+            if !garminModel.isPresented { planDocumentRetryToken += 1 }
+        }
     }
 
     private var settings: some View {
@@ -346,4 +357,62 @@ struct RootView: View {
             backupModel.requestFolderChoice()
         }
     }
+}
+
+private struct PlanDocumentHost<Content: View>: View {
+    let container: AppContainer
+    let importer: PlanImportModel
+    @Binding var retryToken: Int
+    @ViewBuilder let content: Content
+    @State private var queuedURLs: [URL] = []
+    @State private var isShowingPreview = false
+    @State private var error: String?
+
+    var body: some View {
+        content
+            .task {
+                queuedURLs.append(contentsOf: container.takePlanDocuments())
+                await presentNext()
+            }
+            .onOpenURL { url in
+                queuedURLs.append(url)
+                Task { await presentNext() }
+            }
+            .onChange(of: retryToken) { Task { await presentNext() } }
+            .sheet(isPresented: $isShowingPreview, onDismiss: previewDismissed) {
+                PlanImportPreviewView(model: importer)
+            }
+            .alert("Could not open that file.", isPresented: Binding(
+                get: { error != nil }, set: { if !$0 { error = nil } }
+            )) {
+                Button("OK", role: .cancel) { error = nil }
+            } message: { Text(error ?? "") }
+            .onChange(of: importer.preview) {
+                if importer.preview != nil { isShowingPreview = true }
+            }
+    }
+
+    @MainActor private func presentNext() async {
+        guard !queuedURLs.isEmpty, !isShowingPreview, !importer.isShowingPreview else { return }
+        let url = queuedURLs.removeFirst()
+        let accessing = url.startAccessingSecurityScopedResource()
+        defer { if accessing { url.stopAccessingSecurityScopedResource() } }
+        do {
+            let values = try url.resourceValues(forKeys: [.fileSizeKey])
+            guard let size = values.fileSize, size > 0, size <= PlanImportModel.maximumFileBytes else {
+                error = "Choose a non-empty plan file smaller than 1 MB."
+                return
+            }
+            let data = try Data(contentsOf: url, options: .mappedIfSafe)
+            guard await importer.read(fileData: data, filenameExtension: url.pathExtension) else {
+                error = "This file is not an Overreach plan. Choose a .overreach file or JSON with its format."
+                return
+            }
+            isShowingPreview = true
+        } catch {
+            self.error = "Could not read this file. Try opening it again."
+        }
+    }
+
+    private func previewDismissed() { Task { await presentNext() } }
 }
