@@ -8,6 +8,13 @@ extension AppContainer {
 
     static let uiTestingSuite = "overreach.ui-testing"
 
+    static let visualBaselineReply = """
+    {"format":"overreach.plan","version":2,"routines":[
+      {"id":"baseline-upper","name":"Baseline upper","focus":"strength",
+       "exercises":["Bench Press (Barbell)","Bent Over Row (Barbell)"]}
+    ]}
+    """
+
     static var isUITesting: Bool { CommandLine.arguments.contains(uiTestingArgument) }
 
     /// Deterministic wiring for UI tests: the built-in exercises in memory, no Health, Garmin or weather, and the
@@ -15,9 +22,12 @@ extension AppContainer {
     static func uiTesting() -> AppContainer {
         let suite = uiTestingSuite
         UserDefaults(suiteName: suite)?.removePersistentDomain(forName: suite)
+        UserDefaults.standard.removeObject(forKey: "history.layout")
         let status = DefaultsOnboardingStatus(suiteName: suite)
-        status.markOnboardingCompleted()
-        status.markReleaseNotesSeen(version: appVersion ?? "")
+        if !CommandLine.arguments.contains("-ui-testing-onboarding") { status.markOnboardingCompleted() }
+        if !CommandLine.arguments.contains("-ui-testing-whats-new") {
+            status.markReleaseNotesSeen(version: appVersion ?? "")
+        }
         let exercises = ExerciseCatalog.builtIn
         var profile = AthleteProfile()
         var routines: [Routine] = []
@@ -45,10 +55,21 @@ extension AppContainer {
                 prescriptions: [RoutinePrescription(exerciseID: row.id, scheme: scheme)]
             ))
         }
-        let store = InMemoryStore(exercises: exercises, profile: profile, routines: routines)
+        let baseline = CommandLine.arguments.contains("-ui-testing-baseline")
+        var sessions: [StrengthSession] = []
+        if baseline, let bench = exercises.first(where: { $0.name == "Bench Press (Barbell)" }) {
+            let start = Calendar.current.startOfDay(for: Date()).addingTimeInterval(-86_400 + 36_000)
+            sessions = [StrengthSession(
+                name: "Baseline strength", startedAt: start, endedAt: start.addingTimeInterval(1_800),
+                entries: [ExerciseEntry(exerciseID: bench.id, sets: [WorkoutSet(weightKg: 50, reps: 8, rpe: 7)])]
+            )]
+        }
+        let store = InMemoryStore(exercises: exercises, sessions: sessions, profile: profile, routines: routines)
         return AppContainer(
             workouts: store, exercises: store, checkIns: store, progression: store, profiles: store,
-            routines: store, onboardingStatus: status, metricsSources: []
+            routines: store, backupDestination: UITestingSystemServices(),
+            restAlerts: UITestingSystemServices(), health: UITestingSystemServices(),
+            onboardingStatus: status, metricsSources: baseline ? [VisualBaselineSource()] : []
         )
     }
 
@@ -66,5 +87,60 @@ extension AppContainer {
             )
         }
         return InMemoryStore(sessions: sessions)
+    }
+}
+
+/// Rendering tests must not open permission sheets, query HealthKit or read a previously chosen backup folder.
+private struct UITestingSystemServices: HealthWorkoutWriter, RestAlertScheduler, BackupDestination {
+    func saveWorkout(for session: StrengthSession) async throws {}
+    func deleteWorkout(forSessionID sessionID: UUID) async throws {}
+    func scheduleRestEnd(at date: Date, title: String, body: String) async {}
+    func cancelRestEnd() async {}
+    func isConfigured() async -> Bool { false }
+    func folderName() async -> String? { nil }
+    func configure(folder: URL) async throws {}
+    func write(_ data: Data, at date: Date) async throws {}
+    func latest() async throws -> Data? { nil }
+}
+
+/// Synthetic values only. Relative calendar days keep the real app's current-day queries populated on every run.
+private struct VisualBaselineSource: MetricsSource {
+    let kind = DataSourceKind.garmin
+
+    func isAvailable() async -> Bool { true }
+
+    func dailyMetrics(in range: ClosedRange<CalendarDay>) async throws -> [DailyMetrics] {
+        if CommandLine.arguments.contains("-ui-testing-source-loading") {
+            try await Task.sleep(for: .seconds(60))
+        }
+        if CommandLine.arguments.contains("-ui-testing-source-failure") { throw BaselineError.unavailable }
+        let today = CalendarDay(Date())
+        return (0..<90).compactMap { offset in
+            let day = today.adding(days: -offset)
+            guard range.contains(day) else { return nil }
+            var metrics = DailyMetrics(day: day, sources: [.garmin])
+            metrics.hrvRMSSDMs = 55 + Double(offset % 7)
+            metrics.restingHeartRate = 52 + Double(offset % 3)
+            metrics.sleepSeconds = 28_800 - Double(offset % 4) * 600
+            metrics.steps = 8_000
+            return metrics
+        }
+    }
+
+    func runs(from start: Date, to end: Date) async throws -> [RunActivity] {
+        let midnight = Calendar.current.startOfDay(for: Date())
+        return [2, 5].compactMap { offset in
+            let date = midnight.addingTimeInterval(-Double(offset) * 86_400 + 36_000)
+            guard date >= start, date <= end else { return nil }
+            return RunActivity(
+                id: "baseline-run-\(offset)", source: .garmin, name: "Baseline easy run",
+                startedAt: date, durationSeconds: 1_800, distanceMeters: 5_000, averageHeartRate: 140
+            )
+        }
+    }
+
+    private enum BaselineError: LocalizedError {
+        case unavailable
+        var errorDescription: String? { "Synthetic recovery source unavailable." }
     }
 }
