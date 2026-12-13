@@ -8,6 +8,7 @@ struct RunEffortCard: View {
     let isSaving: Bool
     let saveFailed: Bool
     let answer: (Double?, String?, Bool, Bool) -> Void
+    @State private var pendingAnswer: RunEffortAnswer?
     @State private var confirmsEasyProtocol = false
     @State private var conditionsComparable = false
     @State private var progressionComparable = false
@@ -23,7 +24,11 @@ struct RunEffortCard: View {
                 LazyVGrid(columns: [GridItem(.adaptive(minimum: 48))], spacing: Spacing.small) {
                     ForEach(0...10, id: \.self) { rating in
                         Button {
-                            answer(Double(rating), confirmedProtocol, conditionsComparable, progressionComparable)
+                            submit(RunEffortAnswer(
+                                rating: Double(rating), protocolName: confirmedProtocol,
+                                conditionsComparable: conditionsComparable,
+                                progressionComparable: progressionComparable
+                            ))
                         } label: {
                             Text(verbatim: "\(rating)")
                                 .frame(maxWidth: .infinity, minHeight: 44)
@@ -43,10 +48,19 @@ struct RunEffortCard: View {
                     Toggle("I was not intentionally progressing this run", isOn: $progressionComparable)
                         .font(.footnote)
                 }
-                Button("Skip this run") { answer(nil, nil, false, false) }
+                Button("Skip this run") {
+                    submit(RunEffortAnswer(
+                        rating: nil, protocolName: nil,
+                        conditionsComparable: false, progressionComparable: false
+                    ))
+                }
                     .frame(minHeight: 44)
                 if saveFailed {
-                    InlineNotice(Text("Couldn't save run effort. Your answer is still here."), tone: .critical)
+                    InlineNotice(
+                        Text("Couldn't save run effort. Your answer is still here."),
+                        tone: .critical,
+                        retry: retryAnswer
+                    )
                 }
             }
             .disabled(isSaving)
@@ -58,5 +72,15 @@ struct RunEffortCard: View {
         let value = protocolName.trimmingCharacters(in: .whitespacesAndNewlines)
         guard conditionsComparable else { return nil }
         return value.isEmpty ? "Repeat easy route" : value
+    }
+
+    private func submit(_ pending: RunEffortAnswer) {
+        pendingAnswer = pending
+        pending.submit(to: answer)
+    }
+
+    private func retryAnswer() {
+        guard let pendingAnswer else { return }
+        pendingAnswer.submit(to: answer)
     }
 }
