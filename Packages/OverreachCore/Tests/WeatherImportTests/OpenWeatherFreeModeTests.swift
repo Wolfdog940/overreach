@@ -14,6 +14,10 @@ struct OpenWeatherFreeModeTests {
     {"dt":1710010800,"main":{"temp":6},"pop":0,"weather":[{"id":800}],"sys":{"pod":"n"}}]}
     """.utf8)
     private static let oneCallBody = Data(#"{"data":[{"dt":1710000000,"temp":8}]}"#.utf8)
+    private static let airBody = Data(#"""
+    {"list":[{"dt":1710000000,"main":{"aqi":3}},{"dt":1710003600,"main":{"aqi":4}},
+    {"dt":1710010800,"main":{"aqi":8}}]}
+    """#.utf8)
 
     @Test func freeForecastStepsLastThreeHours() throws {
         let hours = try OpenWeatherFreeForecast.decode(Self.freeBody)
@@ -64,11 +68,68 @@ struct OpenWeatherFreeModeTests {
         let area = try #require(Self.area)
         let forecast = await weather.forecast(for: area, forceRefresh: false)
         #expect(forecast.hours.count == 2 && forecast.hours[0].duration == 10_800)
-        #expect(calls.paths == ["/data/2.5/forecast"])
+        #expect(calls.paths == ["/data/2.5/forecast", "/data/2.5/air_pollution/forecast"])
+        #expect(forecast.hours[0].airQualityIndex == nil) // The weather fixture is not an air-quality response.
 
         let past = await weather.historical(for: area, at: Self.now.addingTimeInterval(-7_200))
         #expect(past == nil)
-        #expect(calls.paths.count == 1)
+        #expect(calls.paths.count == 2)
+    }
+
+    @Test func airPollutionUsesCoarseAreaAndRejectsOutOfRangeAQI() throws {
+        let area = try #require(Self.area)
+        let url = try #require(OpenWeatherAirPollution.forecastURL(for: area, key: "k"))
+        #expect(url.path == "/data/2.5/air_pollution/forecast")
+        let items = URLComponents(url: url, resolvingAgainstBaseURL: false)?.queryItems
+        #expect(items?.first { $0.name == "lat" }?.value == "42.6")
+        #expect(items?.first { $0.name == "appid" }?.value == "k")
+        let air = try OpenWeatherAirPollution.decode(Self.airBody)
+        #expect(air.count == 2 && air.map(\.airQualityIndex) == [3, 4])
+    }
+
+    @Test func airPollutionHistoryUsesTheActivityHourAndCoarseArea() throws {
+        let area = try #require(Self.area)
+        let url = try #require(
+            OpenWeatherAirPollution.historyURL(for: area, at: Date(timeIntervalSince1970: 1_700_003_020), key: "k")
+        )
+        let items = URLComponents(url: url, resolvingAgainstBaseURL: false)?.queryItems
+        #expect(url.path == "/data/2.5/air_pollution/history")
+        #expect(items?.first { $0.name == "start" }?.value == "1700002800")
+        #expect(items?.first { $0.name == "end" }?.value == "1700006400")
+        #expect(items?.first { $0.name == "lat" }?.value == "42.6")
+    }
+
+    @Test func airQualityMergesTheWorstValueAcrossCoarseForecastPeriods() throws {
+        let air = try OpenWeatherAirPollution.decode(Self.airBody)
+        let weather = [
+            WeatherHour(date: Self.now, temperatureCelsius: 20, durationSeconds: 10_800),
+            WeatherHour(date: Self.now.addingTimeInterval(30_000), temperatureCelsius: 21, durationSeconds: 10_800),
+        ]
+        let merged = OpenWeatherAirPollution.merging(air, into: weather)
+        #expect(merged[0].airQualityIndex == 4)
+        #expect(merged[1].airQualityIndex == nil)
+        #expect(merged[0].temperatureCelsius == 20)
+    }
+
+    @Test func freeForecastMergesAQIWithoutBlockingWeatherWhenAirEndpointFails() async throws {
+        let calls = Calls()
+        let weatherBody = Data(#"{"list":[{"dt":1710000000,"main":{"temp":9},"weather":[{"id":800}]}]}"#.utf8)
+        let air = Data(#"{"list":[{"dt":1710000000,"main":{"aqi":4}}]}"#.utf8)
+        let client = service(calls: calls) { url in
+            url.path.contains("air_pollution") ? .data(air) : .data(weatherBody)
+        }
+        await client.setMode(.free)
+        let area = try #require(Self.area)
+        let forecast = await client.forecast(for: area)
+        #expect(forecast.first?.temperatureCelsius == 9)
+        #expect(forecast.first?.airQualityIndex == 4)
+
+        let unavailable = service(calls: Calls()) { url in
+            url.path.contains("air_pollution") ? .unavailable : .data(weatherBody)
+        }
+        await unavailable.setMode(.free)
+        #expect(await unavailable.forecast(for: area).first?.airQualityIndex == nil)
+        #expect(await unavailable.forecast(for: area).first?.temperatureCelsius == 9)
     }
 
     @Test func changingModeDropsStoredForecastsAndDisconnectingResetsIt() async throws {

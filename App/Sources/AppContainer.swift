@@ -1,3 +1,4 @@
+import Analytics
 import AssistantPresentation
 import Domain
 import ExercisesPresentation
@@ -301,18 +302,33 @@ final class AppContainer {
         let trackSource = garmin as? any RunningTrackSource
         let pulseKey = "trends.garminPulseSensors"
         let defaults = UserDefaults.standard
+        let environmentalAssessments = EnvironmentalAssessmentStore(
+            defaults: defaults, key: Self.runEnvironmentalAssessmentsKey
+        )
+        let runWeather = self.runWeather
+        let readAssessments: @Sendable () -> [String: RunEnvironmentalAssessment] = {
+            environmentalAssessments.read()
+        }
+        let saveAssessments: @Sendable ([String: RunEnvironmentalAssessment]) -> Void = { assessments in
+            environmentalAssessments.save(assessments)
+        }
         return RecoveryProgressModel(
             sources: metricsSources, activity: activitySources, checkIns: checkIns, garmin: garmin,
             profiles: profiles, workouts: workouts, exercises: exercises, recordedStrength: recordedStrength,
             routines: routines, progression: progression, cycle: cycleSource, sectionHints: sectionHints,
             runChoices: { self.readActivityMatchChoices().runs },
             runningTrack: { await trackSource?.runningTrack(for: $0) },
+            runWeather: { run in await runWeather?.weather(for: run) },
+            readEnvironmentalAssessments: readAssessments,
+            saveEnvironmentalAssessments: saveAssessments,
             pulseSensors: defaults.dictionary(forKey: pulseKey) as? [String: String] ?? [:],
             savePulseSensors: { defaults.set($0, forKey: pulseKey) },
             balanceDismissals: muscleBalanceDismissals,
             sleepOpportunity: sleepOpportunityModel
         )
     }
+
+    nonisolated private static let runEnvironmentalAssessmentsKey = "trends.runEnvironmentalAssessments.v1"
 
     private func makeSleepOpportunityModel() -> SleepOpportunityModel {
         let key = "trends.sleepOpportunity"
@@ -418,6 +434,10 @@ final class AppContainer {
                 progression: nil, cycle: cycleSource
             ),
             runTemperature: { run in await runWeather?.weather(for: run)?.temperatureCelsius },
+            runEnvironmentalAssessment: { run in
+                guard let weather = await runWeather?.weather(for: run) else { return nil }
+                return RunEnvironmentalAssessment(weather: weather)
+            },
             runningTrack: { [trackSource] in await trackSource?.runningTrack(for: $0) }
         )
     }

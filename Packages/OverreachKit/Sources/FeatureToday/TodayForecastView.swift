@@ -1,4 +1,5 @@
 import DesignSystem
+import PresentationKit
 import SwiftUI
 import TodayPresentation
 
@@ -41,6 +42,10 @@ struct TodayForecastView<Settings: View>: View {
                 if let updated = model.updatedText {
                     Text(verbatim: updated).font(.footnote).foregroundStyle(.secondary)
                 }
+                if model.forecastIsStale {
+                    Text("Forecast may be stale").font(.footnote).foregroundStyle(.secondary)
+                }
+                runAdvice
                 windows("Likely dry", model.dryWindows, symbol: "drop.degreesign.slash")
                 windows("Clear or mostly sunny", model.sunnyWindows, symbol: "sun.max")
                 Section("Hourly forecast") {
@@ -77,6 +82,67 @@ struct TodayForecastView<Settings: View>: View {
         }
     }
 
+    private var runAdvice: some View {
+        Section(
+            header: Text("Plan a run"),
+            footer: Text(
+                "These estimates use conditions throughout the full run. Unknown air quality is not treated as good."
+            ),
+            content: {
+                DatePicker(
+                    "Available from", selection: availabilityBinding(isStart: true), displayedComponents: .hourAndMinute
+                )
+                DatePicker(
+                    "Available until", selection: availabilityBinding(isStart: false),
+                    displayedComponents: .hourAndMinute
+                )
+                Picker("Run duration", selection: durationBinding) {
+                    ForEach([30, 45, 60, 90, 120], id: \.self) { minutes in
+                        Text(verbatim: L10n.format("{1} minutes", String(minutes)))
+                            .tag(minutes)
+                    }
+                }
+                if model.recommendedRunWindows.isEmpty {
+                    Text("No full-run weather window is available in this period.")
+                        .foregroundStyle(.secondary)
+                } else {
+                    ForEach(model.recommendedRunWindows) { suggestion in
+                        VStack(alignment: .leading, spacing: Spacing.xSmall) {
+                            Text(verbatim: "\(suggestion.start.formatted(.dateTime.hour().minute())) – "
+                                 + suggestion.end.formatted(.dateTime.hour().minute()))
+                                .font(.headline)
+                            Text(verbatim: suggestion.recommendation)
+                            Text(verbatim: suggestion.mainFactor).font(.footnote).foregroundStyle(.secondary)
+                        }
+                        .accessibilityElement(children: .combine)
+                    }
+                }
+        })
+    }
+
+    private func availabilityBinding(isStart: Bool) -> Binding<Date> {
+        Binding(
+            get: {
+                (isStart ? model.runAvailabilityStart : model.runAvailabilityEnd) ?? .now
+            },
+            set: { value in
+                let start = isStart ? value : (model.runAvailabilityStart ?? .now)
+                let end = isStart ? (model.runAvailabilityEnd ?? .now.addingTimeInterval(12 * 3_600)) : value
+                model.setRunAvailability(start: start, end: end, durationMinutes: model.plannedRunDurationMinutes)
+            }
+        )
+    }
+
+    private var durationBinding: Binding<Int> {
+        Binding(
+            get: { model.plannedRunDurationMinutes },
+            set: { minutes in
+                guard let start = model.runAvailabilityStart, let end = model.runAvailabilityEnd else { return }
+                model.setRunAvailability(start: start, end: end, durationMinutes: minutes)
+            }
+        )
+    }
+
     @ViewBuilder private func windows(
         _ title: LocalizedStringKey, _ windows: [TodayForecastModel.Window], symbol: String
     ) -> some View {
@@ -108,6 +174,9 @@ struct TodayForecastView<Settings: View>: View {
                 }
                 if let precipitation = hour.precipitation {
                     Text(precipitation).foregroundStyle(.secondary)
+                }
+                if let airQuality = hour.airQuality {
+                    Text(airQuality).foregroundStyle(.secondary)
                 }
             }
             Spacer(minLength: Spacing.small)

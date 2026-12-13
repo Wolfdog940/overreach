@@ -239,13 +239,27 @@ public actor OpenWeatherService: WeatherSource, WeatherCredentials {
                 ? OpenWeatherFreeForecast.url(for: query.area, key: key)
                 : OpenWeatherTimeline.url(for: query.area, start: start, key: key),
               reserveAttempt(at: date) else { return [] }
+        let airQualityURL: URL?
+        if let start, mode == .oneCall {
+            airQualityURL = OpenWeatherAirPollution.historyURL(for: query.area, at: start, key: key)
+        } else if start == nil, mode == .free {
+            airQualityURL = OpenWeatherAirPollution.forecastURL(for: query.area, key: key)
+        } else {
+            airQualityURL = nil
+        }
+        let hasAirQualityBudget = airQualityURL != nil && reserveAttempt(at: date)
 
         let revision = generation
         let task = Task { [request] in
             switch await request(url) {
             case let .data(data):
-                let decoded = mode == .free ? try? OpenWeatherFreeForecast.decode(data)
+                var decoded = mode == .free ? try? OpenWeatherFreeForecast.decode(data)
                     : try? OpenWeatherTimeline.decode(data)
+                if hasAirQualityBudget, let airQualityURL, let weather = decoded,
+                   case let .data(airData) = await request(airQualityURL),
+                   let air = try? OpenWeatherAirPollution.decode(airData) {
+                    decoded = OpenWeatherAirPollution.merging(air, into: weather)
+                }
                 return Reply(hours: decoded ?? [])
             case .backOff, .rejected:
                 return Reply(shouldBackOff: true)
