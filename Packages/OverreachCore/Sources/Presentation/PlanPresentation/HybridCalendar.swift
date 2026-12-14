@@ -23,10 +23,16 @@ public struct StrengthCalendarRow: Identifiable, Sendable {
 }
 
 public struct CompletedTrainingCalendarRow: Identifiable, Sendable {
+    public enum Reference: Hashable, Sendable {
+        case strength(UUID)
+        case run(RunActivity)
+    }
+
     public let id: String
     public let title: String
     public let date: String
     public let isRun: Bool
+    public let reference: Reference
     public var symbol: String { isRun ? "figure.run" : "dumbbell.fill" }
 }
 
@@ -46,10 +52,24 @@ public enum HybridCalendarRow: Identifiable, Sendable {
         }
     }
 
-    var day: CalendarDay {
+    public var day: CalendarDay {
         switch self {
         case let .run(row): row.entry.day
         case let .strength(row): row.entry.day
+        }
+    }
+
+    public var title: String {
+        switch self {
+        case let .run(row): row.title
+        case let .strength(row): row.title
+        }
+    }
+
+    public var date: String {
+        switch self {
+        case let .run(row): row.date
+        case let .strength(row): row.date
         }
     }
 }

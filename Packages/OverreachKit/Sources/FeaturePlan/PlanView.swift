@@ -13,10 +13,13 @@ public struct PlanView<Assistant: View, Progress: View>: View {
     @State private var model: PlanModel
     @State private var runEditor: RunningCalendarDraft?
     @State private var strengthEditor: StrengthCalendarDraft?
+    @State private var occurrenceReview: HybridCalendarRow?
+    @State private var editAfterReview: HybridCalendarRow?
     @Binding private var suggestedRun: RunningCalendarDraft?
     @Binding private var showsWeekReplan: Bool
     private let assistant: Assistant
     private let progress: Progress
+    private var openCompletedTraining: (CompletedTrainingCalendarRow.Reference) -> Void = { _ in }
 
     /// - Parameters:
     ///   - assistant: the Ask AI screen, opened from a row on this screen and from the block toolbar. Wired by the app.
@@ -64,7 +67,30 @@ public struct PlanView<Assistant: View, Progress: View>: View {
                 WeekReplanView(model: model)
             }
             .calendarEditors(model: model, run: $runEditor, strength: $strengthEditor)
+            .sheet(item: $occurrenceReview, onDismiss: openPendingOccurrenceEdit) { row in
+                NavigationStack {
+                    PlannedOccurrenceDetail(
+                        title: row.title, date: row.date, detail: model.occurrenceDetail(for: row)
+                    )
+                    .toolbar {
+                        ToolbarItem(placement: .primaryAction) {
+                            Button("Edit scheduled workout") {
+                                editAfterReview = row
+                                occurrenceReview = nil
+                            }
+                        }
+                    }
+                }
+            }
         }
+    }
+
+    public func onOpenCompletedTraining(
+        _ action: @escaping (CompletedTrainingCalendarRow.Reference) -> Void
+    ) -> PlanView {
+        var copy = self
+        copy.openCompletedTraining = action
+        return copy
     }
 
     @ViewBuilder private var skillGoalCard: some View {
@@ -271,7 +297,7 @@ public struct PlanView<Assistant: View, Progress: View>: View {
                     }
                     if model.showsHybridCalendar {
                         NavigationLink {
-                            HybridCalendarView(model: model)
+                            HybridCalendarView(model: model, onOpenCompletedTraining: openCompletedTraining)
                         } label: {
                             Text("Calendar").frame(maxWidth: .infinity, minHeight: 44)
                         }
@@ -304,6 +330,28 @@ public struct PlanView<Assistant: View, Progress: View>: View {
                     SectionHeader(Text("Your week"))
                     PlanWeekStrip(days: days)
                     if let week = model.progress?.week { progressLine(week) }
+                    CalendarRows(
+                        rows: model.calendarRows(inWeekStarting: Date.now), review: $occurrenceReview
+                    )
+                    ForEach(model.completedTrainingCalendarRows) { session in
+                        Button { openCompletedTraining(session.reference) } label: {
+                            Label {
+                                VStack(alignment: .leading, spacing: 4) {
+                                    Text(session.title).foregroundStyle(.primary)
+                                    Text(session.date).font(.footnote).foregroundStyle(.secondary)
+                                }
+                            } icon: {
+                                IconTile(
+                                    symbolName: session.symbol,
+                                    color: session.isRun ? ActivityPalette.run : ActivityPalette.strength
+                                )
+                            }
+                            .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
+                            .contentShape(.rect)
+                        }
+                        .buttonStyle(.plain)
+                        .accessibilityElement(children: .combine)
+                    }
                 }
             }
         }
@@ -325,11 +373,20 @@ public struct PlanView<Assistant: View, Progress: View>: View {
         await model.loadCalendarRoutines()
     }
 
+    private func openPendingOccurrenceEdit() {
+        guard let row = editAfterReview else { return }
+        editAfterReview = nil
+        switch row {
+        case let .run(run): runEditor = model.editRunningEntry(run.entry)
+        case let .strength(strength): strengthEditor = model.editStrengthEntry(strength.entry)
+        }
+    }
+
     private var links: some View {
         VStack(spacing: Spacing.small) {
             if model.showsHybridCalendar {
                 NavigationLink {
-                    HybridCalendarView(model: model)
+                    HybridCalendarView(model: model, onOpenCompletedTraining: openCompletedTraining)
                 } label: {
                     NavigationCardRow(title: "Calendar", symbolName: Symbols.history)
                 }
@@ -669,7 +726,9 @@ private struct GoalEditView: View {
                     }
                 }
                 if model.showsHybridCalendar {
-                    NavigationLink("Hybrid calendar") { HybridCalendarView(model: model) }
+                    NavigationLink("Hybrid calendar") {
+                        HybridCalendarView(model: model)
+                    }
                 }
             }
         }
