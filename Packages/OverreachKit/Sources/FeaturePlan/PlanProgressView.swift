@@ -4,16 +4,21 @@ import SwiftUI
 
 /// Progress in "Recovery & Progress": the last recovery periods, lifts that stopped progressing and the linked
 /// running results. Shown from the Recovery tab, from Plan's "View progress" and from Today's deload explanation.
-public struct PlanProgressView: View {
+public struct PlanProgressView<Performance: View>: View {
     private let model: PlanModel
+    private let performanceSummary: String?
+    private let performance: Performance
 
-    public init(model: PlanModel) {
+    public init(model: PlanModel, performanceSummary: String? = nil, @ViewBuilder performance: () -> Performance) {
         self.model = model
+        self.performanceSummary = performanceSummary
+        self.performance = performance()
     }
 
     public var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: Spacing.medium) {
+                summary
                 if let message = model.errorMessage {
                     InlineNotice(Text(message), tone: .critical) { Task { await model.load() } }
                 }
@@ -22,6 +27,13 @@ public struct PlanProgressView: View {
                 } else if !model.hasProgress {
                     Text("No progress yet. Log workouts or link runs to see recovery, stalled lifts and goal results.")
                         .foregroundStyle(.secondary)
+                }
+                if model.runningGoalProgress == nil, model.liftsToUnblockRows.isEmpty,
+                   model.importedPlanProgress.isEmpty, model.skillGoalRows.isEmpty, model.hasProgress {
+                    Card {
+                        Text("Your sessions are building a baseline. Log another comparable session to see change.")
+                            .font(.subheadline).foregroundStyle(.secondary)
+                    }
                 }
                 if !model.importedPlanProgress.isEmpty {
                     Card {
@@ -71,14 +83,22 @@ public struct PlanProgressView: View {
                     }
                 }
                 if model.hasRecoveryHistory {
-                    Card {
+                    DisclosureGroup("Recovery periods") {
                         VStack(alignment: .leading, spacing: Spacing.small) {
-                            SectionHeader(Text("Recovery periods"))
                             RecoveryHistoryRows(model: model, showsDeloadHistory: true)
                         }
+                        .padding(.top, Spacing.small)
                     }
+                    .padding(Spacing.medium)
+                    .background(.thinMaterial, in: RoundedRectangle(cornerRadius: 16))
                 }
-                if !model.liftsToUnblockRows.isEmpty { LiftsToUnblockSection(model: model) }
+                if !model.liftsToUnblockRows.isEmpty {
+                    DisclosureGroup("Strength changes") {
+                        LiftsToUnblockSection(model: model).padding(.top, Spacing.small)
+                    }
+                    .padding(Spacing.medium)
+                    .background(.thinMaterial, in: RoundedRectangle(cornerRadius: 16))
+                }
                 if let progress = model.runningGoalProgress {
                     NavigationLink {
                         RunningGoalProgressView(model: model)
@@ -94,6 +114,17 @@ public struct PlanProgressView: View {
                     }
                     .buttonStyle(.plain)
                 }
+                if Performance.self != EmptyView.self {
+                    NavigationLink {
+                        performance
+                    } label: {
+                        NavigationCardRow(
+                            title: "Strength and running results", symbolName: "chart.line.uptrend.xyaxis",
+                            detail: performanceSummary
+                        )
+                    }
+                    .buttonStyle(.plain)
+                }
             }
             .padding(Spacing.medium)
         }
@@ -103,6 +134,33 @@ public struct PlanProgressView: View {
         #endif
         .task { await model.load() }
         .refreshable { await model.load() }
+    }
+
+    @ViewBuilder private var summary: some View {
+        if model.hasProgress {
+            ProgressLeadCard(summary: model.progressSummary)
+        }
+    }
+}
+
+extension PlanProgressView where Performance == EmptyView {
+    public init(model: PlanModel) {
+        self.init(model: model) { EmptyView() }
+    }
+}
+
+private struct ProgressLeadCard: View {
+    let summary: String
+
+    var body: some View {
+        Card {
+            VStack(alignment: .leading, spacing: Spacing.xSmall) {
+                Text("Your progress").font(.headline)
+                Text(summary).font(.subheadline).foregroundStyle(.secondary)
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+        }
+        .accessibilityElement(children: .combine)
     }
 }
 
@@ -169,4 +227,17 @@ struct DeloadQuestionView: View {
         .buttonStyle(.borderless)
         .disabled(model.isReviewingDeload)
     }
+}
+
+#Preview("Progress summary · Light") {
+    ProgressLeadCard(summary: "Squat: Median change +5 kg · 4 current sessions · 3 previous")
+        .padding()
+        .preferredColorScheme(.light)
+}
+
+#Preview("Progress summary · Dark · Large text") {
+    ProgressLeadCard(summary: "Running goal: building toward your planned distance")
+        .padding()
+        .preferredColorScheme(.dark)
+        .dynamicTypeSize(.accessibility3)
 }

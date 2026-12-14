@@ -1,9 +1,10 @@
 import Charts
 import DesignSystem
+import PresentationKit
 import SwiftUI
 import TrendsPresentation
 
-struct PerformanceProgressView<Plan: View>: View {
+public struct PerformanceProgressView<Plan: View>: View {
     @Environment(\.dynamicTypeSize) private var typeSize
     @Bindable var model: RecoveryProgressModel
     let onOpenStrengthSession: (UUID) -> Void
@@ -12,13 +13,13 @@ struct PerformanceProgressView<Plan: View>: View {
     @State private var liftID: String?
     @State private var strengthMetric: String?
 
-    init(model: RecoveryProgressModel, onOpenStrengthSession: @escaping (UUID) -> Void, plan: Plan) {
+    public init(model: RecoveryProgressModel, onOpenStrengthSession: @escaping (UUID) -> Void, plan: Plan) {
         self.model = model
         self.onOpenStrengthSession = onOpenStrengthSession
         self.plan = plan
     }
 
-    var body: some View {
+    public var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: Spacing.large) {
                 if let note = model.trainingReadNote {
@@ -39,9 +40,14 @@ struct PerformanceProgressView<Plan: View>: View {
                 } else if !model.hasLoaded {
                     LoadingState("Loading…")
                 } else if model.trainingReadNote == nil {
-                    ListEmptyState(title: "No data yet", systemImage: "chart.line.uptrend.xyaxis")
+                    ListEmptyState(
+                        title: "No comparisons yet", systemImage: "chart.line.uptrend.xyaxis",
+                        description: Text(
+                            "Log two sessions for the same lift or distance to see how your own results change."
+                        )
+                    )
                 }
-                planLink
+                if Plan.self != EmptyView.self { planLink }
             }
             .padding(Spacing.medium)
         }
@@ -87,6 +93,8 @@ struct PerformanceProgressView<Plan: View>: View {
                     .frame(minHeight: 44)
                     if let selected {
                         metricPicker("Run type", options: options, selected: selected, binding: $runningKind)
+                        Text(selected.comparison).font(.subheadline)
+                        coverage(selected)
                         PerformanceSeriesContent(
                             series: selected, showsTitle: false, onOpenStrengthSession: onOpenStrengthSession
                         )
@@ -172,6 +180,8 @@ struct PerformanceProgressView<Plan: View>: View {
                         .onChange(of: liftID) { strengthMetric = nil }
 
                         metricPicker("Record", options: series, selected: result, binding: $strengthMetric)
+                        Text(result.comparison).font(.subheadline)
+                        coverage(result)
                         PerformanceSeriesContent(
                             series: result, showsTitle: false, onOpenStrengthSession: onOpenStrengthSession
                         )
@@ -181,6 +191,15 @@ struct PerformanceProgressView<Plan: View>: View {
                 }
             }
         }
+    }
+
+    private func coverage(_ series: PerformanceSeries) -> some View {
+        Text(L10n.format(
+            "{1} observations in the selected {2}-day period", String(series.points.count),
+            String(model.performanceRange.days)
+        ))
+        .font(.footnote)
+        .foregroundStyle(.secondary)
     }
 
     private func metricPicker(
@@ -217,6 +236,9 @@ private struct PerformanceSeriesContent: View {
     let series: PerformanceSeries
     var showsTitle = true
     let onOpenStrengthSession: (UUID) -> Void
+    private var coverageText: String {
+        L10n.format("{1} observations in the selected period", String(series.points.count))
+    }
 
     var body: some View {
         VStack(alignment: .leading, spacing: Spacing.small) {
@@ -234,6 +256,10 @@ private struct PerformanceSeriesContent: View {
             .accessibilityElement(children: .combine)
             if series.points.isEmpty {
                 Text("No results in this period").font(.subheadline).foregroundStyle(.secondary)
+                if series.unit == .elapsedSeconds {
+                    Text("A run at this distance will unlock a comparison.")
+                        .font(.footnote).foregroundStyle(.secondary)
+                }
             } else if series.resultKind != .recorded {
                 Label(series.resultKind.title, systemImage: resultSymbolName)
                     .font(.footnote).foregroundStyle(.secondary)
@@ -247,17 +273,14 @@ private struct PerformanceSeriesContent: View {
                     .accessibilityLabel(Text(series.trendAccessibilitySummary ?? trend))
             }
             if !series.points.isEmpty {
-                chart
-            }
-            Text(series.comparison).font(.footnote).foregroundStyle(.secondary)
-            if !series.points.isEmpty {
-                Divider()
-                DisclosureGroup("View sessions") {
-                    ForEach(series.points.reversed()) { point in
-                        sessionRow(point)
-                    }
+                Text(coverageText).font(.footnote).foregroundStyle(.secondary)
+                DisclosureGroup("View chart and sessions") {
+                    chart
+                    Divider()
+                    ForEach(series.points.reversed()) { point in sessionRow(point) }
                 }
             }
+            Text(series.comparison).font(.footnote).foregroundStyle(.secondary)
         }
     }
 
