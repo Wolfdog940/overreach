@@ -18,21 +18,21 @@ The [Garmin watch app backlog](https://github.com/droidsam1/overreach-monkey-clo
 ## Ready to implement
 
 1. [#808](https://github.com/droidsam1/overreach/issues/808) — Extract Today readiness, recovery and movement presentation.
-3. [#809](https://github.com/droidsam1/overreach/issues/809) — Extract Today rotation and strength choices.
-4. [#810](https://github.com/droidsam1/overreach/issues/810) — Extract Today week review, running plan and deload actions.
-5. [#811](https://github.com/droidsam1/overreach/issues/811) — Extract Today dashboard decisions and check-in presentation.
-6. [#812](https://github.com/droidsam1/overreach/issues/812) — Extract workout draft data and set editing.
-7. [#813](https://github.com/droidsam1/overreach/issues/813) — Extract workout setup, progression choice and exercise preparation.
-8. [#814](https://github.com/droidsam1/overreach/issues/814) — Extract workout equipment editing and draft recovery.
-9. [#815](https://github.com/droidsam1/overreach/issues/815) — Extract Plan running and hybrid calendar extensions.
-10. [#816](https://github.com/droidsam1/overreach/issues/816) — Extract Plan display rows, recovery and replanning.
-11. [#817](https://github.com/droidsam1/overreach/issues/817) — Extract Today view prompts and deload sections.
-12. [#818](https://github.com/droidsam1/overreach/issues/818) — Extract Today view options and navigation sections.
-14. [#761](https://github.com/droidsam1/overreach/issues/761) — Run the coaching benchmark with Claude and deterministic scoring.
-15. [#762](https://github.com/droidsam1/overreach/issues/762) — Add seven synthetic coaching benchmark scenarios.
-16. [#763](https://github.com/droidsam1/overreach/issues/763) — Judge coaching answers and publish benchmark results.
-17. [#779](https://github.com/droidsam1/overreach/issues/779) — Build synthetic cases and clean controls for the review benchmark.
-18. [#781](https://github.com/droidsam1/overreach/issues/781) — Run the review benchmark and publish reviewer scores.
+2. [#809](https://github.com/droidsam1/overreach/issues/809) — Extract Today rotation and strength choices.
+3. [#810](https://github.com/droidsam1/overreach/issues/810) — Extract Today week review, running plan and deload actions.
+4. [#811](https://github.com/droidsam1/overreach/issues/811) — Extract Today dashboard decisions and check-in presentation.
+5. [#812](https://github.com/droidsam1/overreach/issues/812) — Extract workout draft data and set editing.
+6. [#813](https://github.com/droidsam1/overreach/issues/813) — Extract workout setup, progression choice and exercise preparation.
+7. [#814](https://github.com/droidsam1/overreach/issues/814) — Extract workout equipment editing and draft recovery.
+8. [#815](https://github.com/droidsam1/overreach/issues/815) — Extract Plan running and hybrid calendar extensions.
+9. [#816](https://github.com/droidsam1/overreach/issues/816) — Extract Plan display rows, recovery and replanning.
+10. [#817](https://github.com/droidsam1/overreach/issues/817) — Extract Today view prompts and deload sections.
+11. [#818](https://github.com/droidsam1/overreach/issues/818) — Extract Today view options and navigation sections.
+12. [#761](https://github.com/droidsam1/overreach/issues/761) — Run the coaching benchmark with Claude and deterministic scoring.
+13. [#762](https://github.com/droidsam1/overreach/issues/762) — Add seven synthetic coaching benchmark scenarios.
+14. [#763](https://github.com/droidsam1/overreach/issues/763) — Judge coaching answers and publish benchmark results.
+15. [#779](https://github.com/droidsam1/overreach/issues/779) — Build synthetic cases and clean controls for the review benchmark.
+16. [#781](https://github.com/droidsam1/overreach/issues/781) — Run the review benchmark and publish reviewer scores.
 
 ## Tracking
 
@@ -75,12 +75,18 @@ The [Garmin watch app backlog](https://github.com/droidsam1/overreach-monkey-clo
 - [#786](https://github.com/droidsam1/overreach/issues/786) — Model comparison and routing wait for benchmark scores (#763 and #781).
 - [#787](https://github.com/droidsam1/overreach/issues/787) — Model comparison and routing wait for benchmark scores (#763 and #781).
 - [#788](https://github.com/droidsam1/overreach/issues/788) — Model comparison and routing wait for benchmark scores (#763 and #781).
-- [#773](https://github.com/droidsam1/overreach/issues/773) — Revisit agent hooks after the review gate in PR #807 has shipped and been used.
-- [#774](https://github.com/droidsam1/overreach/issues/774) — Revisit agent hooks after the review gate in PR #807 has shipped and been used.
-- [#775](https://github.com/droidsam1/overreach/issues/775) — Revisit agent hooks after the review gate in PR #807 has shipped and been used.
-- [#776](https://github.com/droidsam1/overreach/issues/776) — Revisit agent hooks after the review gate in PR #807 has shipped and been used.
-- [#777](https://github.com/droidsam1/overreach/issues/777) — Revisit agent hooks after the review gate in PR #807 has shipped and been used.
-- [#778](https://github.com/droidsam1/overreach/issues/778) — Revisit agent hooks after the review gate in PR #807 has shipped and been used.
+- [#773](https://github.com/droidsam1/overreach/issues/773) — CI, `check-local.py` and the review gate already cover these rules.
+  Revisit agent hooks after PR #807 has merged and the review gate has been used.
+- [#774](https://github.com/droidsam1/overreach/issues/774) — CI, `check-local.py` and the review gate already cover these rules.
+  Revisit agent hooks after PR #807 has merged and the review gate has been used.
+- [#775](https://github.com/droidsam1/overreach/issues/775) — CI, `check-local.py` and the review gate already cover these rules.
+  Revisit agent hooks after PR #807 has merged and the review gate has been used.
+- [#776](https://github.com/droidsam1/overreach/issues/776) — CI, `check-local.py` and the review gate already cover these rules.
+  Revisit agent hooks after PR #807 has merged and the review gate has been used.
+- [#777](https://github.com/droidsam1/overreach/issues/777) — CI, `check-local.py` and the review gate already cover these rules.
+  Revisit agent hooks after PR #807 has merged and the review gate has been used.
+- [#778](https://github.com/droidsam1/overreach/issues/778) — CI, `check-local.py` and the review gate already cover these rules.
+  Revisit agent hooks after PR #807 has merged and the review gate has been used.
 - [#769](https://github.com/droidsam1/overreach/issues/769) — Delivery metrics and README work wait for the owner decision in #770.
 - [#770](https://github.com/droidsam1/overreach/issues/770) — Delivery metrics and README work wait for the owner decision in #770.
 - [#771](https://github.com/droidsam1/overreach/issues/771) — Delivery metrics and README work wait for the owner decision in #770.
