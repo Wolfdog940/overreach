@@ -14,6 +14,7 @@ from types import SimpleNamespace
 from unittest.mock import patch
 
 from pr_checks import CI_JOBS
+from review_record import render_review
 
 
 def load(name):
@@ -30,6 +31,8 @@ merger = load("merge-pr")
 fix_tests = load("check-fix-tests")
 claim_task = load("claim-task")
 local_checks = load("check-local")
+post_review = load("post-review")
+review_tier = load("review-tier")
 EXAMPLES = Path(__file__).with_name("fixtures") / "run-walk"
 NOW = "2026-11-25T12:00:00Z"
 
@@ -244,9 +247,11 @@ class QueueTests(unittest.TestCase):
         behind = self.pr | dict(mergeStateStatus="BEHIND")
         with patch.object(merger, "view", side_effect=[behind, behind, new | dict(statusCheckRollup=[]), new]), \
                 patch.object(merger, "rebase", return_value="b" * 40) as update, patch("time.sleep"), \
-                patch.object(merger, "gh", return_value=(0, "", "")) as gh, patch("builtins.print"):
+                patch.object(merger, "gh", return_value=(0, "", "")) as gh, patch("builtins.print"), \
+                patch.object(merger, "require_review") as review:
             merger.merge("7", 1, 10, "a" * 40, True)
         update.assert_called_once_with(behind)
+        review.assert_called_once_with(new)
         gh.assert_called_once_with("pr", "merge", "7", "--squash", "--match-head-commit", "b" * 40, check=False)
 
     def test_rebase_keeps_owner_checkout_and_checks_before_push(self):
@@ -394,6 +399,177 @@ class FixTestsTests(unittest.TestCase):
         self.assertFalse(fix_tests.is_test("Packages/OverreachCore/Sources/Domain/A.swift"))
         self.assertTrue(fix_tests.WAIVER.search("Body\nNo regression test: VoiceOver label only"))
         self.assertIsNone(fix_tests.WAIVER.search("No regression test:"))
+
+
+class IndependentReviewTests(unittest.TestCase):
+    def setUp(self):
+        self.fixture_dir = Path(__file__).with_name("fixtures") / "review"
+        self.record = json.loads((self.fixture_dir / "pass.json").read_text(encoding="utf-8"))
+
+    def test_posts_markdown_and_round_trippable_marker(self):
+        self.record["findings"][0]["fix"] = "Handle --> and <!-- overreach-review text."
+        calls = []
+
+        def run(args, **kwargs):
+            calls.append((args, kwargs))
+            return SimpleNamespace(stdout=json.dumps({"headRefOid": self.record["headSha"]}))
+
+        post_review.post_review("123", self.record, run)
+        self.assertEqual(calls[0][0], ["gh", "pr", "view", "123", "--json", "headRefOid"])
+        self.assertEqual(calls[1][0], ["gh", "pr", "comment", "123", "--body-file", "-"])
+        body = calls[1][1]["input"]
+        self.assertIn("scripts/example.py:12", body)
+        self.assertEqual(body.count("<!-- overreach-review "), 1)
+        self.assertEqual(body.count("-->"), 1)
+        marker = body.splitlines()[-1]
+        self.assertEqual(json.loads(marker.removeprefix("<!-- overreach-review ").removesuffix(" -->")), self.record)
+
+    def test_valid_changes_verdict_can_be_posted(self):
+        self.record["findings"][0]["severity"] = "blocking"
+        self.record["verdict"] = "changes"
+        self.assertIn("Independent review: changes", render_review(self.record))
+
+    def test_rejects_bad_record_before_looking_up_head(self):
+        invalid = json.loads((self.fixture_dir / "invalid-verdict.json").read_text(encoding="utf-8"))
+        with self.assertRaisesRegex(ValueError, "verdict must be changes"):
+            post_review.post_review("123", invalid, lambda *args, **kwargs: self.fail("unexpected gh call"))
+
+    def test_rejects_stale_head_without_posting(self):
+        calls = []
+
+        def run(args, **kwargs):
+            calls.append(args)
+            return SimpleNamespace(stdout=json.dumps({"headRefOid": "f" * 40}))
+
+        with self.assertRaisesRegex(ValueError, "current PR head"):
+            post_review.post_review("123", self.record, run)
+        self.assertEqual(len(calls), 1)
+
+    def test_validates_field_types(self):
+        for field, value in (("version", True), ("headSha", "abc"), ("reviewer", ""), ("findings", {})):
+            with self.subTest(field=field), self.assertRaises(ValueError):
+                render_review({**self.record, field: value})
+        self.record["findings"][0]["line"] = True
+        with self.assertRaisesRegex(ValueError, "positive line"):
+            render_review(self.record)
+
+
+class MergeReviewTests(unittest.TestCase):
+    def setUp(self):
+        fixture = Path(__file__).with_name("fixtures") / "review" / "pass.json"
+        self.record = json.loads(fixture.read_text(encoding="utf-8"))
+        self.pr = dict(number=7, state="OPEN", title="test", isDraft=False, isCrossRepository=False,
+                       headRefName="feature", headRefOid=self.record["headSha"], baseRefName="main",
+                       mergeStateStatus="CLEAN", mergeable="MERGEABLE",
+                       body="## What and why\nExplain the change.\n## How to test\nRun the test.",
+                       statusCheckRollup=[dict(name=job, state="SUCCESS") for job in CI_JOBS])
+
+    def comment(self, number=1, association="OWNER", record=None):
+        return dict(id=number, author_association=association, body=render_review(record or self.record))
+
+    def test_merge_requires_passing_review_in_both_modes(self):
+        comment_pages = json.dumps([[], [self.comment()]])
+        for expected in (None, self.pr["headRefOid"]):
+            with self.subTest(queue=bool(expected)), patch.object(merger, "view", return_value=self.pr), \
+                    patch.object(merger, "gh", side_effect=[(0, comment_pages, ""), (0, "", "")]) as gh, \
+                    patch.object(merger, "clean_up"), patch("builtins.print"):
+                merger.merge("7", 1, 10, expected)
+                self.assertEqual(gh.call_args_list[0].args, (
+                    "api", "--paginate", "--slurp", "repos/{owner}/{repo}/issues/7/comments",
+                ))
+                self.assertEqual(gh.call_args.args,
+                                 ("pr", "merge", "7", "--squash", "--match-head-commit", self.pr["headRefOid"]))
+
+    def test_refuses_missing_stale_untrusted_or_superseded_pass(self):
+        stale = self.record | {"headSha": "f" * 40}
+        changes = self.record | {
+            "verdict": "changes",
+            "findings": [self.record["findings"][0] | {"severity": "blocking"}],
+        }
+        crlf_changes = self.comment(2, record=changes)
+        crlf_changes["body"] = crlf_changes["body"].replace("\n", "\r\n")
+        for comments in ([], [self.comment(record=stale)], [self.comment(association="CONTRIBUTOR")],
+                         [self.comment(2, record=changes), self.comment()], [crlf_changes, self.comment()]):
+            for expected in (None, self.pr["headRefOid"]):
+                with self.subTest(comments=comments, queue=bool(expected)), \
+                        patch.object(merger, "view", return_value=self.pr), patch("builtins.print"), \
+                        patch.object(merger, "gh", return_value=(0, json.dumps([comments]), "")) as gh, \
+                        self.assertRaisesRegex(SystemExit, "passing independent review"):
+                    merger.merge("7", 1, 10, expected)
+                gh.assert_called_once()
+
+    def test_required_jobs_must_succeed_before_merge(self):
+        for conclusion in ("SKIPPED", "NEUTRAL"):
+            checks = [dict(name=job, status="COMPLETED", conclusion=conclusion) for job in CI_JOBS]
+            with self.subTest(conclusion=conclusion), patch("builtins.print"), \
+                    patch.object(merger, "view", return_value=self.pr | {"statusCheckRollup": checks}), \
+                    patch.object(merger, "gh") as gh, self.assertRaisesRegex(SystemExit, "failed checks"):
+                merger.merge("7", 1, 10)
+            gh.assert_not_called()
+
+    def test_refuses_placeholder_and_empty_body_before_reading_comments(self):
+        for body in ("", "## What and why\n<!-- Explain -->\n## How to test\nTest",
+                     "## What and why\n<!-- Explain",
+                     self.pr["body"] + "\nClaimed with `scripts/claim-task.py`. Work in progress."):
+            with self.subTest(body=body), patch.object(merger, "gh") as gh, \
+                    self.assertRaisesRegex(SystemExit, "complete the PR body"):
+                merger.require_review(self.pr | {"body": body})
+            gh.assert_not_called()
+
+
+class ReviewTierTests(unittest.TestCase):
+    def test_every_registered_pattern_covers_an_existing_path(self):
+        root = Path(__file__).resolve().parents[1]
+        for group, patterns in review_tier.OWNER_RULES.items():
+            for pattern in patterns:
+                with self.subTest(group=group, pattern=pattern):
+                    self.assertTrue(any(root.glob(pattern)), pattern)
+                    candidate = next(root.glob(pattern)).relative_to(root).as_posix()
+                    with patch.object(review_tier, "git", side_effect=["base\n", candidate + "\0", ""]):
+                        self.assertEqual(review_tier.review_tier("main"), ("owner", [candidate]))
+
+    def test_committed_diff_classifies_rules_and_ignores_base_only_changes(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+
+            def git(*args):
+                return subprocess.check_output(["git", *args], cwd=root, encoding="utf-8")
+
+            def write(path, content):
+                target = root / path
+                target.parent.mkdir(parents=True, exist_ok=True)
+                target.write_text(content, encoding="utf-8")
+
+            git("init", "--initial-branch=main")
+            git("config", "user.name", "Overreach test")
+            git("config", "user.email", "test@example.com")
+            git("config", "commit.gpgsign", "false")
+            write("Rule.swift", 'let source = EvidenceReference(\n    key: "before", level: .limited)\n')
+            write("Advice.swift", 'let text = "Go for a walk."\n')
+            write("docs/evidence.md", "Register\n")
+            rule_path = "Packages/OverreachCore/Sources/Analytics/DeloadAdvisor.swift"
+            write(rule_path, "let shortSleepNights = 4\n")
+            git("add", ".")
+            git("commit", "-m", "base")
+            git("switch", "-c", "change")
+            write("Notes.md", "Routine notes\n")
+            git("add", ".")
+            git("commit", "-m", "routine change")
+            with patch.object(review_tier, "git", git):
+                self.assertEqual(review_tier.review_tier("main"), ("agent", []))
+                write("Rule.swift", 'let source = EvidenceReference(\n    key: "after", level: .limited)\n')
+                write("Advice.swift", 'let text = "See a clinician."\n')
+                write(rule_path, "let shortSleepNights = 1\n")
+                git("rm", "docs/evidence.md")
+                git("add", ".")
+                git("commit", "-m", "owner changes")
+                expected = ["Advice.swift", rule_path, "Rule.swift", "docs/evidence.md"]
+                self.assertEqual(review_tier.review_tier("main"), ("owner", expected))
+                git("switch", "main")
+                write(".github/workflows/base-only.yml", "name: Main\n")
+                git("add", ".")
+                git("commit", "-m", "unrelated main change")
+                self.assertEqual(review_tier.review_tier("main", "change"), ("owner", expected))
 
 
 if __name__ == "__main__":
