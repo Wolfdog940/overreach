@@ -154,6 +154,23 @@
         }
       }
     },
+    "1 comparable race from this source": {
+      "extractionState": "manual",
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "1 competición comparable de esta fuente"
+          }
+        },
+        "gl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "1 competición comparable desta fonte"
+          }
+        }
+      }
+    },
     "1 lift to unblock": {
       "extractionState": "manual",
       "localizations": {
@@ -167,6 +184,23 @@
           "stringUnit": {
             "state": "translated",
             "value": "1 exercicio por desbloquear"
+          }
+        }
+      }
+    },
+    "1 linked run with distance recorded": {
+      "extractionState": "manual",
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "1 carrera vinculada con distancia registrada"
+          }
+        },
+        "gl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "1 carreira ligada con distancia rexistrada"
           }
         }
       }
@@ -4973,6 +5007,23 @@
         }
       }
     },
+    "Comparable race results are unavailable.": {
+      "extractionState": "manual",
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Los resultados de competiciones comparables no están disponibles."
+          }
+        },
+        "gl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Os resultados de competicións comparables non están dispoñibles."
+          }
+        }
+      }
+    },
     "Comparable sessions {1} · {2} to {3}": {
       "extractionState": "manual",
       "localizations": {
@@ -6023,6 +6074,23 @@
           "stringUnit": {
             "state": "translated",
             "value": "Carreira continua non rexistrada"
+          }
+        }
+      }
+    },
+    "Continuous stretches in comparable linked runs: {1} km, then {2} km.": {
+      "extractionState": "manual",
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tramos continuos en carreras comparables vinculadas: {1} km, luego {2} km."
+          }
+        },
+        "gl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tramos continuos en carreiras comparables ligadas: {1} km, logo {2} km."
           }
         }
       }
@@ -8369,6 +8437,23 @@
           "stringUnit": {
             "state": "translated",
             "value": "Distancia non dispoñible"
+          }
+        }
+      }
+    },
+    "Distances in comparable linked runs: {1} km, then {2} km.": {
+      "extractionState": "manual",
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Distancias en carreras comparables vinculadas: {1} km, luego {2} km."
+          }
+        },
+        "gl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Distancias en carreiras comparables ligadas: {1} km, logo {2} km."
           }
         }
       }
@@ -13014,6 +13099,40 @@
         }
       }
     },
+    "If you record a run for this goal, link it in the calendar to see your progress.": {
+      "extractionState": "manual",
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Si registras una carrera para este objetivo, vincúlala en el calendario para ver tu progreso."
+          }
+        },
+        "gl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Se rexistras unha carreira para este obxectivo, lígaa no calendario para ver o teu progreso."
+          }
+        }
+      }
+    },
+    "If you repeat this distance, record the result for comparison.": {
+      "extractionState": "manual",
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Si repites esta distancia, registra el resultado para compararlo."
+          }
+        },
+        "gl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Se repites esta distancia, rexistra o resultado para comparalo."
+          }
+        }
+      }
+    },
     "If you run today, keep it easy and at a conversational pace.": {
       "extractionState": "manual",
       "localizations": {
@@ -15122,6 +15241,23 @@
         }
       }
     },
+    "Latest comparable race: {1} on {2}": {
+      "extractionState": "manual",
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Última competición comparable: {1} el {2}"
+          }
+        },
+        "gl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Última competición comparable: {1} o {2}"
+          }
+        }
+      }
+    },
     "Latest level: {1}": {
       "extractionState": "manual",
       "localizations": {
@@ -15139,6 +15275,23 @@
         }
       }
     },
+    "Latest linked run: {1} on {2}": {
+      "extractionState": "manual",
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Última carrera vinculada: {1} el {2}"
+          }
+        },
+        "gl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Última carreira ligada: {1} o {2}"
+          }
+        }
+      }
+    },
     "Latest reading: {1}": {
       "extractionState": "manual",
       "localizations": {
@@ -15152,6 +15305,57 @@
           "stringUnit": {
             "state": "translated",
             "value": "Última lectura: {1}"
+          }
+        }
+      }
+    },
+    "Latest two of {1} comparable races: same recorded time.": {
+      "extractionState": "manual",
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Las dos últimas de {1} competiciones comparables: mismo tiempo registrado."
+          }
+        },
+        "gl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "As dúas últimas de {1} competicións comparables: mesmo tempo rexistrado."
+          }
+        }
+      }
+    },
+    "Latest two of {1} comparable races: {2} faster.": {
+      "extractionState": "manual",
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Las dos últimas de {1} competiciones comparables: {2} más rápido."
+          }
+        },
+        "gl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "As dúas últimas de {1} competicións comparables: {2} máis rápido."
+          }
+        }
+      }
+    },
+    "Latest two of {1} comparable races: {2} slower.": {
+      "extractionState": "manual",
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Las dos últimas de {1} competiciones comparables: {2} más lento."
+          }
+        },
+        "gl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "As dúas últimas de {1} competicións comparables: {2} máis lento."
           }
         }
       }
@@ -15577,6 +15781,23 @@
           "stringUnit": {
             "state": "translated",
             "value": "Carreiras vinculadas"
+          }
+        }
+      }
+    },
+    "Linked runs used": {
+      "extractionState": "manual",
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Carreras vinculadas utilizadas"
+          }
+        },
+        "gl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Carreiras ligadas usadas"
           }
         }
       }
@@ -18012,6 +18233,23 @@
         }
       }
     },
+    "No comparable race result yet.": {
+      "extractionState": "manual",
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Aún no hay un resultado de competición comparable."
+          }
+        },
+        "gl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Aínda non hai un resultado de competición comparable."
+          }
+        }
+      }
+    },
     "No comparable sessions in this period": {
       "extractionState": "manual",
       "localizations": {
@@ -19966,6 +20204,23 @@
         }
       }
     },
+    "Open Today": {
+      "extractionState": "manual",
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Abrir Hoy"
+          }
+        },
+        "gl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Abrir Hoxe"
+          }
+        }
+      }
+    },
     "Open Train": {
       "extractionState": "manual",
       "localizations": {
@@ -19996,6 +20251,23 @@
           "stringUnit": {
             "state": "translated",
             "value": "Abrir un ficheiro de plan de Overreach para revisalo."
+          }
+        }
+      }
+    },
+    "Open training calendar": {
+      "extractionState": "manual",
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Abrir el calendario de entrenamiento"
+          }
+        },
+        "gl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Abrir o calendario de adestramento"
           }
         }
       }
@@ -22482,6 +22754,23 @@
         }
       }
     },
+    "Progress can vary from run to run.": {
+      "extractionState": "manual",
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "El progreso puede variar de una carrera a otra."
+          }
+        },
+        "gl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "O progreso pode variar dunha carreira a outra."
+          }
+        }
+      }
+    },
     "Progress you understand": {
       "extractionState": "manual",
       "localizations": {
@@ -23111,6 +23400,23 @@
         }
       }
     },
+    "Race comparisons use whole elapsed times at the goal distance.": {
+      "extractionState": "manual",
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "La comparación usa el tiempo total de las competiciones a la distancia del objetivo."
+          }
+        },
+        "gl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "A comparación usa o tempo total das competicións á distancia do obxectivo."
+          }
+        }
+      }
+    },
     "Race on {1}: the week before barely cuts running. Consider less volume at the same paces.": {
       "extractionState": "manual",
       "localizations": {
@@ -23128,6 +23434,23 @@
         }
       }
     },
+    "Race on {1}: {2} · {3}": {
+      "extractionState": "manual",
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Competición del {1}: {2} · {3}"
+          }
+        },
+        "gl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Competición do {1}: {2} · {3}"
+          }
+        }
+      }
+    },
     "Race priority": {
       "extractionState": "manual",
       "localizations": {
@@ -23141,6 +23464,23 @@
           "stringUnit": {
             "state": "translated",
             "value": "Prioridade da competición"
+          }
+        }
+      }
+    },
+    "Race results used": {
+      "extractionState": "manual",
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Resultados de competición utilizados"
+          }
+        },
+        "gl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Resultados de competición usados"
           }
         }
       }
@@ -26337,6 +26677,23 @@
           "stringUnit": {
             "state": "translated",
             "value": "Progreso do obxectivo de carreira"
+          }
+        }
+      }
+    },
+    "Running history is incomplete.": {
+      "extractionState": "manual",
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "El historial de carreras está incompleto."
+          }
+        },
+        "gl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "O historial de carreiras está incompleto."
           }
         }
       }
@@ -30655,6 +31012,23 @@
           "stringUnit": {
             "state": "translated",
             "value": "Data obxectivo"
+          }
+        }
+      }
+    },
+    "Target date: {1}": {
+      "extractionState": "manual",
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Fecha objetivo: {1}"
+          }
+        },
+        "gl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Data obxectivo: {1}"
           }
         }
       }
@@ -36405,6 +36779,23 @@
         }
       }
     },
+    "When you have a comparable race result, record it to establish a baseline.": {
+      "extractionState": "manual",
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cuando tengas un resultado de competición comparable, regístralo como punto de partida."
+          }
+        },
+        "gl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cando teñas un resultado de competición comparable, rexístrao como punto de partida."
+          }
+        }
+      }
+    },
     "Where is it?": {
       "extractionState": "manual",
       "localizations": {
@@ -37098,6 +37489,23 @@
           "stringUnit": {
             "state": "translated",
             "value": "Podes deixar esta semana como está."
+          }
+        }
+      }
+    },
+    "You can review your next planned run on {1}.": {
+      "extractionState": "manual",
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Puedes consultar tu próxima carrera, prevista para el {1}."
+          }
+        },
+        "gl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Podes consultar a túa próxima carreira, prevista para o {1}."
           }
         }
       }
@@ -38305,6 +38713,23 @@
           "stringUnit": {
             "state": "translated",
             "value": "Notas as pernas pesadas, pero podes moverte ben."
+          }
+        }
+      }
+    },
+    "Your linked result is available below.": {
+      "extractionState": "manual",
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tu resultado vinculado aparece abajo."
+          }
+        },
+        "gl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "O teu resultado ligado aparece abaixo."
           }
         }
       }
@@ -39550,6 +39975,23 @@
         }
       }
     },
+    "{1} comparable races from this source": {
+      "extractionState": "manual",
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "{1} competiciones comparables de esta fuente"
+          }
+        },
+        "gl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "{1} competicións comparables desta fonte"
+          }
+        }
+      }
+    },
     "{1} completed": {
       "extractionState": "manual",
       "localizations": {
@@ -39907,6 +40349,23 @@
         }
       }
     },
+    "{1} linked runs with distance recorded": {
+      "extractionState": "manual",
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "{1} carreras vinculadas con distancia registrada"
+          }
+        },
+        "gl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "{1} carreiras ligadas con distancia rexistrada"
+          }
+        }
+      }
+    },
     "{1} m": {
       "extractionState": "manual",
       "localizations": {
@@ -40243,6 +40702,23 @@
           "stringUnit": {
             "state": "translated",
             "value": "{1} o {2}"
+          }
+        }
+      }
+    },
+    "{1} on {2}: {3} km · {4}": {
+      "extractionState": "manual",
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "{1} del {2}: {3} km · {4}"
+          }
+        },
+        "gl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "{1} do {2}: {3} km · {4}"
           }
         }
       }

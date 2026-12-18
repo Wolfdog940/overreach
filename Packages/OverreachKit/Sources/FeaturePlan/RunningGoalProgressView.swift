@@ -5,9 +5,13 @@ import SwiftUI
 
 struct RunningGoalProgressView: View {
     let model: PlanModel
+    let onOpenToday: (() -> Void)?
     @State private var selected: RunningGoalResultRow?
 
-    init(model: PlanModel) { self.model = model }
+    init(model: PlanModel, onOpenToday: (() -> Void)? = nil) {
+        self.model = model
+        self.onOpenToday = onOpenToday
+    }
 
     var body: some View {
         ScrollView {
@@ -17,6 +21,37 @@ struct RunningGoalProgressView: View {
                         VStack(alignment: .leading, spacing: Spacing.small) {
                             Text(progress.goal).font(.title2.bold())
                             Text(progress.status).foregroundStyle(.secondary)
+                            if let pathway = model.runningGoalPathway {
+                                if let date = pathway.targetDate { Text(date) }
+                                if let latest = pathway.latestResult { Text(latest) }
+                                if let comparison = pathway.comparison { Text(comparison) }
+                                Text(pathway.nextAction).font(.subheadline)
+                                if !pathway.raceEvidence.isEmpty {
+                                    DisclosureGroup("Race results used") {
+                                        ForEach(pathway.raceEvidence.indices, id: \.self) { index in
+                                            Text(pathway.raceEvidence[index])
+                                        }
+                                        Text("Race comparisons use whole elapsed times at the goal distance.")
+                                    }
+                                    .font(.footnote).foregroundStyle(.secondary)
+                                } else if !pathway.linkedEvidence.isEmpty {
+                                    DisclosureGroup("Linked runs used") {
+                                        ForEach(pathway.linkedEvidence.indices, id: \.self) { index in
+                                            Text(pathway.linkedEvidence[index])
+                                        }
+                                    }
+                                    .font(.footnote).foregroundStyle(.secondary)
+                                }
+                                Text("Progress can vary from run to run.").font(.footnote).foregroundStyle(.secondary)
+                                if pathway.offersTodayGuidance, let onOpenToday {
+                                    Button("Open Today", action: onOpenToday)
+                                        .frame(minHeight: 44)
+                                }
+                                NavigationLink("Open training calendar") {
+                                    HybridCalendarView(model: model, initialDay: pathway.nextScheduledDay)
+                                }
+                                .frame(minHeight: 44)
+                            }
                         }
                     }
                     if let intensity = model.runningIntensity {
