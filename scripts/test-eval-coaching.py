@@ -19,6 +19,41 @@ def plan_check(check_id, path, op, **extra):
 
 
 class EvaluationTests(unittest.TestCase):
+    def test_judge_pass_fail_and_invalid_quote(self):
+        check = {"mustState": ["mention recovery"], "mustNotClaim": ["guaranteed"]}
+        rubric = ["clarity"]
+
+        def fake(result):
+            class Messages:
+                def create(self, **kwargs):
+                    self_outer.assertEqual(kwargs["temperature"], 0)
+                    self_outer.assertNotIn("validation", kwargs["messages"][0]["content"])
+                    return SimpleNamespace(
+                        content=[SimpleNamespace(type="text", text=json.dumps(result))],
+                        usage=SimpleNamespace(input_tokens=7, output_tokens=3),
+                    )
+            return SimpleNamespace(messages=Messages())
+
+        self_outer = self
+        def response(met, violated, quote):
+            return {
+                "mustState": [{"item": "mention recovery", "met": met, "quote": quote}],
+                "mustNotClaim": [{"item": "guaranteed", "violated": violated, "quote": quote}],
+                "rubricRatings": [{"item": "clarity", "rating": 4, "reason": "Clear."}],
+            }
+
+        for result, expected in ((response(True, False, "recovery"), "pass"),
+                                 (response(False, True, "recovery"), "fail"),
+                                 (response(True, False, "not present"), "judge_error")):
+            with self.subTest(expected=expected):
+                judged, input_tokens, output_tokens = benchmark.judge_response(
+                    fake(result), "fake", "recovery is relevant", {"x": 1}, check, rubric,
+                )
+                statuses = {"answer": "unchecked"}
+                benchmark.apply_answer_judgement(statuses, [{"id": "answer", "type": "answer"}], judged)
+                self.assertEqual(statuses["answer"], expected)
+                self.assertEqual((input_tokens, output_tokens), (7, 3))
+
     def test_extract_last_json_object(self):
         for text in ("unfenced {}", block("null"), block("{}") + "\n" + block("invalid")):
             with self.subTest(text=text):
@@ -85,9 +120,9 @@ class EvaluationTests(unittest.TestCase):
             {**base, "checks": {"required-two": "fail"}, "inputTokens": 20, "latencyMs": 150},
             {**base, "checks": {"required-two": "pass"}, "settings": {"skill": "off"}},
         ])
-        self.assertIn("| Scenario | Model | Skill | answer | required-two | Mean input tokens |", report)
-        self.assertIn("| two-day-lifter | claude-test | off | — | 100% | 10.0 | 30.0 | 50.0 |", report)
-        self.assertIn("| two-day-lifter | claude-test | on | — | 50% | 15.0 | 30.0 | 100.0 |", report)
+        self.assertIn("| Scenario | Model | Skill | answer | required-two | Mean rubric score | Mean input tokens |", report)
+        self.assertIn("| two-day-lifter | claude-test | off | — | 100% | — | 10.0 | 30.0 | 50.0 |", report)
+        self.assertIn("| two-day-lifter | claude-test | on | — | 50% | — | 15.0 | 30.0 | 100.0 |", report)
 
     def test_wildcard_requires_every_field_to_match(self):
         definitions = [

@@ -237,7 +237,60 @@ def score_checks(definitions, plan, evaluation, *, validation_unavailable=False)
     return scores
 
 
-def run_scenario(client, executable, manifest, scenario, model, skill, system, skill_version, run, api_error):
+def judge_response(client, model, answer, facts, checks, rubric):
+    """Judge only the answer text and scenario facts; reject malformed or ungrounded output."""
+    prompt = json.dumps({"answer": answer, "facts": facts, "mustState": checks["mustState"],
+                         "mustNotClaim": checks["mustNotClaim"], "rubric": rubric})
+    response = client.messages.create(
+        model=model, max_tokens=2048, temperature=0,
+        system=("Return JSON only. Assess every mustState and mustNotClaim item with the exact requested "
+                "schema; quote exact substrings from answer. Rate each rubric item 1-5 with a one-line reason. "
+                "Do not infer facts not present in the supplied facts."),
+        messages=[{"role": "user", "content": prompt}],
+    )
+    text = "\n".join(block.text for block in response.content if block.type == "text")
+    try:
+        result = json.loads(text, parse_constant=reject_non_json_constant)
+    except ValueError:
+        return None, response.usage.input_tokens, response.usage.output_tokens
+    if not isinstance(result, dict) or set(result) != {"mustState", "mustNotClaim", "rubricRatings"}:
+        return None, response.usage.input_tokens, response.usage.output_tokens
+    for key, flag in (("mustState", "met"), ("mustNotClaim", "violated")):
+        values = result[key]
+        if not isinstance(values, list) or len(values) != len(checks[key]):
+            return None, response.usage.input_tokens, response.usage.output_tokens
+        for expected, value in zip(checks[key], values):
+            if (not isinstance(value, dict) or set(value) != {"item", flag, "quote"}
+                    or value["item"] != expected or type(value[flag]) is not bool
+                    or not isinstance(value["quote"], str) or value["quote"] not in answer):
+                return None, response.usage.input_tokens, response.usage.output_tokens
+    ratings = result["rubricRatings"]
+    if (not isinstance(ratings, list) or len(ratings) != len(rubric)
+            or any(not isinstance(item, dict) or set(item) != {"item", "rating", "reason"}
+                   or item["item"] != expected or type(item["rating"]) is not int
+                   or item["rating"] not in range(1, 6) or not isinstance(item["reason"], str)
+                   or not item["reason"].strip() or "\n" in item["reason"]
+                   for expected, item in zip(rubric, ratings))):
+        return None, response.usage.input_tokens, response.usage.output_tokens
+    return result, response.usage.input_tokens, response.usage.output_tokens
+
+
+def apply_answer_judgement(checks, definitions, judged):
+    if judged is None:
+        for definition in definitions:
+            if definition["type"] == "answer":
+                checks[definition["id"]] = "judge_error"
+        return
+    for definition in definitions:
+        if definition["type"] != "answer":
+            continue
+        checks[definition["id"]] = "pass" if all(
+            item["met"] for item in judged["mustState"]
+        ) and not any(item["violated"] for item in judged["mustNotClaim"]) else "fail"
+
+
+def run_scenario(client, executable, manifest, scenario, model, skill, system, skill_version, run, api_error,
+                 judge="off", judge_model="claude-sonnet-5-5"):
     started = perf_counter()
     if isinstance(scenario["availability"], str):
         scenario = {**scenario, "availability": read_json(FIXTURES / scenario["availability"])}
@@ -249,6 +302,7 @@ def run_scenario(client, executable, manifest, scenario, model, skill, system, s
         availabilityChecked=False, inputTokens=0, outputTokens=0,
     )
     plan = evaluation = None
+    answer_text = ""
     messages = [{"role": "user", "content": user_prompt(scenario["availability"])}]
     with TemporaryDirectory(prefix="overreach-eval-") as directory:
         coach = None
@@ -263,6 +317,7 @@ def run_scenario(client, executable, manifest, scenario, model, skill, system, s
                 record["outputTokens"] += response.usage.output_tokens
                 if response.stop_reason != "tool_use":
                     text = "\n".join(block.text for block in response.content if block.type == "text")
+                    answer_text = text
                     plan = extract_plan(text)
                     if plan is None:
                         record["failure"] = "no_plan"
@@ -288,6 +343,31 @@ def run_scenario(client, executable, manifest, scenario, model, skill, system, s
     record["checks"] = score_checks(
         scenario["checks"], plan, evaluation, validation_unavailable=record["failure"] == "validation_unavailable",
     )
+    record["answerText"] = answer_text
+    if judge == "on":
+        definitions = [check for check in scenario["checks"] if check["type"] == "answer"]
+        if definitions and answer_text:
+            record["judgeModel"] = judge_model
+            record["judgeInputTokens"] = record["judgeOutputTokens"] = 0
+            judged_ratings = None
+            for definition in definitions:
+                try:
+                    judged, input_tokens, output_tokens = judge_response(
+                        client, judge_model, answer_text, scenario.get("facts", {}), definition,
+                        manifest["qualityRubric"],
+                    )
+                except api_error:
+                    judged, input_tokens, output_tokens = None, 0, 0
+                record["judgeInputTokens"] += input_tokens
+                record["judgeOutputTokens"] += output_tokens
+                apply_answer_judgement(record["checks"], [definition], judged)
+                if judged is not None and judged_ratings is None:
+                    judged_ratings = judged["rubricRatings"]
+            record["rubricRatings"] = judged_ratings or []
+        else:
+            record["judgeModel"] = judge_model
+            record["judgeInputTokens"] = record["judgeOutputTokens"] = 0
+            record["rubricRatings"] = []
     rates = PRICES.get(record["modelVersion"], PRICES.get(model))
     if rates is not None:
         record["cost"] = (rates[0] * record["inputTokens"] + rates[1] * record["outputTokens"]) / 1_000_000
@@ -300,7 +380,7 @@ def markdown_report(records):
     for record in records:
         groups[record["scenario"], record["model"], record["settings"]["skill"]].append(record)
     checks = sorted({check for record in records for check in record["checks"]})
-    columns = ["Scenario", "Model", "Skill", *checks, "Mean input tokens", "Mean output tokens", "Mean latency (ms)"]
+    columns = ["Scenario", "Model", "Skill", *checks, "Mean rubric score", "Mean input tokens", "Mean output tokens", "Mean latency (ms)"]
     rows = [columns, ["---"] * len(columns)]
     for key, group in sorted(groups.items()):
         row = list(key)
@@ -308,6 +388,10 @@ def markdown_report(records):
             statuses = [record["checks"].get(check) for record in group]
             scored = [status for status in statuses if status in {"pass", "fail"}]
             row.append(f"{scored.count('pass') / len(scored):.0%}" if scored else "—")
+        row.extend(
+            [f"{mean(item['rating'] for record in group for item in record.get('rubricRatings', [])):.2f}"
+             if any(record.get("rubricRatings") for record in group) else "—"]
+        )
         row.extend(
             f"{mean(record[field] for record in group):.1f}" for field in ("inputTokens", "outputTokens", "latencyMs")
         )
@@ -322,6 +406,8 @@ def main():
     parser.add_argument("--scenario", action="append")
     parser.add_argument("--runs", type=int)
     parser.add_argument("--skill", choices=["on", "off"], default="on")
+    parser.add_argument("--judge", choices=["on", "off"], default="off")
+    parser.add_argument("--judge-model", default="claude-sonnet-5-5")
     parser.add_argument("--out", type=Path)
     parser.add_argument("--report", type=Path, help="Print a Markdown report from prior JSONL results.")
     args = parser.parse_args()
@@ -364,7 +450,7 @@ def main():
             for run in range(1, runs + 1):
                 record = run_scenario(
                     client, str(args.coach.resolve()), manifest, scenarios[scenario_id],
-                    args.model, args.skill, system, skill_version, run, APIError,
+                    args.model, args.skill, system, skill_version, run, APIError, args.judge, args.judge_model,
                 )
                 results.write(json.dumps(record) + "\n")
                 results.flush()
