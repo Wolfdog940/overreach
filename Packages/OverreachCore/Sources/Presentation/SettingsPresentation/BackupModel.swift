@@ -131,7 +131,7 @@ public final class BackupModel {
             } else {
                 try await service.configure(folder: url)
                 await load()
-                await backUpNow()
+                await writeBackup()
             }
         } catch BackupError.newerFormat {
             message = L10n.text("This backup was made by a newer version of Overreach. Update the app first.")
@@ -142,9 +142,18 @@ public final class BackupModel {
         }
     }
 
+    private var canWriteBackup: Bool {
+        !isWorking && restoreOffer == nil && candidateFolder == nil
+    }
+
     public func backUpNow() async {
+        guard canWriteBackup else { return }
         isWorking = true
         defer { isWorking = false }
+        await writeBackup()
+    }
+
+    private func writeBackup() async {
         do {
             lastBackup = try await service.backUp(now: clock())
             message = nil
@@ -251,7 +260,9 @@ public final class BackupModel {
 
     /// Automatic backup (after a session, when the app goes to the background). Silent when not configured.
     public func backUpIfConfigured() async {
-        guard !isWorking, restoreOffer == nil, candidateFolder == nil else { return }
+        guard canWriteBackup else { return }
+        isWorking = true
+        defer { isWorking = false }
         if await service.backUpIfConfigured(now: clock()) {
             lastBackup = try? await service.latestBackup()?.summary
         }

@@ -186,6 +186,23 @@ struct BackupModelTests {
         #expect(await destination.latest() == bytes)
     }
 
+    @Test func activeFolderConflictBlocksManualAndAutomaticWrites() async throws {
+        let destination = MemoryDestination()
+        let backup = BackupDocument(createdAt: .now, profile: AthleteProfile(birthYear: 1985))
+        let bytes = try BackupCodec.encode(backup)
+        await destination.write(bytes, at: backup.createdAt)
+        let store = InMemoryStore(profile: AthleteProfile(goal: TrainingGoal(kind: .strength)))
+        let model = BackupModel(service: service(store, destination))
+        await model.chooseFolder(FileManager.default.temporaryDirectory, forRestore: true)
+        model.isOfferingRestore = false
+        await model.acceptRestoreOffer()
+        #expect(model.message?.contains("different profile") == true)
+        await model.backUpNow()
+        #expect(await destination.latest() == bytes)
+        await model.backUpIfConfigured()
+        #expect(await destination.latest() == bytes)
+    }
+
     @Test func conflictInAnotherFolderDoesNotDisableActiveBackups() async throws {
         let candidate = BackupDocument(createdAt: .now, profile: AthleteProfile(birthYear: 1985))
         let bytes = try BackupCodec.encode(candidate)
