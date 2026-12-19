@@ -1,13 +1,16 @@
 # Short iPhone device checks
 
-Issue authors can add a `Device check` section using the exact format below. Keep each action a single task, describe an observable result in plain language, and assign whole minutes. The generator includes open issues in number order and stops before exceeding ten minutes.
+Add a `Device check` section using the format below. Give each action one observable result and
+assign whole minutes. Reserve zero for setup that must happen before the timed session. The
+generator reads open issues in number order and stops before exceeding ten minutes.
 
 ```markdown
 ## Device check
-- Action: <one action>. | Observe: <one visible or measurable result>. | Minutes: <positive whole number>
+- Action: <one action>. | Observe: <one visible or measurable result>. | Minutes: <whole number>
 ```
 
-Generate a checklist directly from open issues. This avoids shell-specific file encodings and also works when GitHub has not received the prepared issue sections yet:
+The first command reads live issues after the sections have been posted. The second runs the
+synthetic example offline.
 
 ```powershell
 gh issue list --state open --json number,title,body --limit 1000 | py -3 scripts/device-checklist.py -

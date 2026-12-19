@@ -68,7 +68,8 @@ def main() -> int:
         return 1
     print("# iPhone device check (10 minutes maximum)\n")
     for index, (number, action, observation, minutes) in enumerate(rows, 1):
-        print(f"{index}. [ ] Issue #{number}: {action} (observe: {observation}; {minutes} min)")
+        duration = f"{minutes} min" if minutes else "setup before the timer"
+        print(f"{index}. [ ] Issue #{number}: {action} (observe: {observation}; {duration})")
     return 0
 
 
