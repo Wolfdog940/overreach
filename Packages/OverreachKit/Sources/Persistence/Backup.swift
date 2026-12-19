@@ -82,6 +82,11 @@ public actor RepositoryBackupService: BackupService {
         return try BackupCodec.decode(data)
     }
 
+    public func previewBackup(in folder: URL) async throws -> BackupDocument? {
+        guard let data = try await destination.latest(in: folder) else { return nil }
+        return try BackupCodec.decode(data)
+    }
+
     public func restore(from data: Data) async throws -> BackupSummary {
         let document = try BackupCodec.decode(data)
         // Exercises first, so restored sessions never point to missing exercises.
@@ -194,7 +199,10 @@ public actor FolderBackupDestination: BackupDestination {
 
     public func latest() throws -> Data? {
         guard isConfigured() else { return nil }
-        let folder = try resolveFolder()
+        return try latest(in: resolveFolder())
+    }
+
+    public func latest(in folder: URL) throws -> Data? {
         let accessing = folder.startAccessingSecurityScopedResource()
         defer { if accessing { folder.stopAccessingSecurityScopedResource() } }
         let file = folder.appendingPathComponent(BackupCodec.fileName)

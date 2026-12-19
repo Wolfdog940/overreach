@@ -6,10 +6,14 @@ import Testing
 
 private actor MemoryDestination: BackupDestination {
     private var latestData: Data?
+    private var configured: Bool
 
-    func isConfigured() -> Bool { true }
+    init(configured: Bool = true) { self.configured = configured }
+
+    func isConfigured() -> Bool { configured }
     func folderName() -> String? { "Memory" }
-    func configure(folder: URL) {}
+    func configure(folder: URL) { configured = true }
+    func latest(in folder: URL) -> Data? { latestData }
     func write(_ data: Data, at date: Date) { latestData = data }
     func latest() -> Data? { latestData }
 }

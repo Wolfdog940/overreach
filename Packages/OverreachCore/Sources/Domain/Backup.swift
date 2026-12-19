@@ -208,6 +208,8 @@ public protocol BackupDestination: Sendable {
     func write(_ data: Data, at date: Date) async throws
     /// The latest backup, if any.
     func latest() async throws -> Data?
+    /// Read a candidate folder without enabling automatic writes to it.
+    func latest(in folder: URL) async throws -> Data?
 }
 
 /// Backs up and restores everything the user created. Implemented in `Persistence`.
@@ -224,8 +226,17 @@ public protocol BackupService: Sendable {
     func exportData(now: Date) async throws -> Data
     /// The latest backup at the destination, if any.
     func latestBackup() async throws -> BackupDocument?
+    /// Inspect a folder before making it the active backup destination.
+    func previewBackup(in folder: URL) async throws -> BackupDocument?
     /// Merges a backup into the store by id: nothing is duplicated, existing items are replaced by the backup's.
     func restore(from data: Data) async throws -> BackupSummary
     /// Whether the store has any user data (used to offer a restore on a fresh install).
     func hasUserData() async throws -> Bool
+}
+
+extension BackupService {
+    /// Services without folder browsing must never treat an unknown folder as empty.
+    public func previewBackup(in folder: URL) async throws -> BackupDocument? {
+        throw BackupError.folderUnavailable
+    }
 }

@@ -17,6 +17,7 @@ private actor MemoryDestination: BackupDestination {
     func configure(folder: URL) { configured = true }
     func write(_ data: Data, at date: Date) { files[date] = data }
     func latest() -> Data? { files.max { $0.key < $1.key }?.value }
+    func latest(in folder: URL) -> Data? { latest() }
 }
 
 private actor MemoryGarminBackup: GarminBackupStore {
@@ -185,6 +186,8 @@ struct FolderBackupDestinationTests {
         defer { defaults.removePersistentDomain(forName: suite) }
 
         let destination = FolderBackupDestination(defaultsSuite: suite, datedCopiesToKeep: 2)
+        #expect(await destination.isConfigured() == false)
+        #expect(try await destination.latest(in: folder) == nil)
         #expect(await destination.isConfigured() == false)
         try await destination.configure(folder: folder)
         #expect(await destination.isConfigured())
