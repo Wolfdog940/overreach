@@ -22,6 +22,7 @@ public final class BackupModel {
     public var isRequestingFolderChoice = false
 
     private var pendingData: Data?
+    private var offeredDocument: BackupDocument?
     private var candidateFolder: URL?
     private let service: any BackupService
     private let clock: @Sendable () -> Date
@@ -119,13 +120,12 @@ public final class BackupModel {
         isWorking = true
         defer { isWorking = false }
         message = nil
-        restoreOffer = nil
-        candidateFolder = nil
+        declineRestoreOffer()
         do {
             // A setup profile must not authorize writes to a folder we have not restored yet.
             if let existing = try await service.previewBackup(in: url), existing.hasUserData {
                 candidateFolder = url
-                restoreOffer = existing.summary
+                offer(existing)
             } else if forRestore {
                 message = L10n.text("No backup found. Choose the folder containing your backup.")
             } else {
@@ -143,7 +143,7 @@ public final class BackupModel {
     }
 
     private var canWriteBackup: Bool {
-        !isWorking && restoreOffer == nil && candidateFolder == nil
+        !isWorking && offeredDocument == nil && candidateFolder == nil && pendingRestore == nil
     }
 
     public func backUpNow() async {
@@ -222,16 +222,24 @@ public final class BackupModel {
 
     /// On launch: if the store is empty and the backup folder has a backup, offer to restore it.
     public func checkRestoreOffer() async {
-        guard (try? await service.hasUserData()) == false,
+        guard !isWorking, offeredDocument == nil, candidateFolder == nil,
+              (try? await service.hasUserData()) == false,
               let backup = try? await service.latestBackup(), backup.hasUserData else { return }
+        guard !isWorking, offeredDocument == nil, candidateFolder == nil else { return }
+        offer(backup)
+    }
+
+    private func offer(_ backup: BackupDocument) {
+        offeredDocument = backup
         restoreOffer = backup.summary
     }
 
     public func acceptRestoreOffer() async {
-        guard !isWorking else { return }
+        guard !isWorking, let confirmed = offeredDocument else { return }
         isWorking = true
         defer { isWorking = false }
         restoreOffer = nil
+        offeredDocument = nil
         do {
             let folder = candidateFolder
             let backup: BackupDocument?
@@ -241,6 +249,10 @@ public final class BackupModel {
                 backup = try await service.latestBackup()
             }
             guard let backup, backup.hasUserData else { throw BackupError.notABackup }
+            guard backup == confirmed else {
+                offer(backup)
+                return
+            }
             await restore(try BackupCodec.encode(backup), thenConfigure: folder)
             // After a failed import, keep a matching source protected. An unrelated active backup
             // can still run, even if the user never retries the selected folder.
@@ -255,6 +267,7 @@ public final class BackupModel {
 
     public func declineRestoreOffer() {
         restoreOffer = nil
+        offeredDocument = nil
         candidateFolder = nil
     }
 

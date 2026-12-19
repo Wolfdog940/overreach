@@ -47,6 +47,35 @@ private func service(_ store: InMemoryStore, _ destination: MemoryDestination) -
 @MainActor
 @Suite("BackupModel")
 struct BackupModelTests {
+    @Test(arguments: [false, true])
+    func changedSourceRequiresNewConfirmation(atLaunch: Bool) async throws {
+        let destination = MemoryDestination()
+        let store = InMemoryStore()
+        let model = BackupModel(service: service(store, destination))
+        let date = Date(timeIntervalSince1970: 1_790_000_000)
+        let first = Routine(name: "Morning", kind: .mobility)
+        let replacement = Routine(name: "Evening", kind: .mobility)
+        let original = BackupDocument(createdAt: date, routines: [first])
+        let changed = BackupDocument(createdAt: date, routines: [replacement])
+        await destination.write(try BackupCodec.encode(original), at: date)
+        if atLaunch {
+            await model.checkRestoreOffer()
+        } else {
+            await model.chooseFolder(FileManager.default.temporaryDirectory, forRestore: true)
+        }
+        #expect(model.isOfferingRestore)
+        model.isOfferingRestore = false
+        // The displayed date and session count are identical, but the contents changed.
+        await destination.write(try BackupCodec.encode(changed), at: date)
+        await model.acceptRestoreOffer()
+        #expect(await store.allRoutines().isEmpty)
+        #expect(model.isOfferingRestore)
+        model.isOfferingRestore = false
+        await model.acceptRestoreOffer()
+        #expect(await store.allRoutines() == [replacement])
+        #expect(!model.isOfferingRestore)
+    }
+
     @Test func fileConfirmationSurvivesDialogDismissalAndHonorsCancellation() async throws {
         let store = InMemoryStore()
         let model = BackupModel(service: service(store, MemoryDestination()))
