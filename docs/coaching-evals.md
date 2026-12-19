@@ -19,7 +19,9 @@ python3 scripts/eval_coaching.py --coach "$coach" --scenario two-day-lifter --ru
 python3 scripts/eval_coaching.py --report eval-results/smoke.jsonl
 ```
 
-Judged runs are opt-in and use `claude-sonnet-5-5` at temperature 0 by default. Set an approved
+Judged runs are opt-in and use `claude-sonnet-5-5` at temperature 0 by default. The judge is given
+an explicit response schema and ordered check and rubric items. Blank positive-evidence quotes and
+malformed responses produce `judge_error`; reports show the count. Set an approved
 judge model explicitly with `--judge-model`. JSONL records contain answer text, judge model and
 judge input/output token counts. Reports include judged pass rates and mean rubric rating.
 The publication report remains pending owner authorization in #794; no paid result is included.
