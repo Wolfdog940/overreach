@@ -1,7 +1,7 @@
 # Open issue review
 
-Reviewed 94 open issues on 2026-12-19 against [main at e37f78f](https://github.com/droidsam1/overreach/tree/e37f78fe0b49e564bcb29763629dc07dcb5bb6d2)
-and the [priority list](priorities.md). The three open pull requests were excluded from the count.
+Reviewed 94 open issues on 2026-12-19 against [main at 4fa829a](https://github.com/droidsam1/overreach/tree/4fa829a2981c7f258f72c81cebf4167e72fc2df6)
+and the [priority list](priorities.md). The two open pull requests were excluded from the count.
 Each issue appears in one status group. “Implemented” describes a local deliverable.
 No issues were closed, edited or commented on. See the [audit report](audit-changes.md) for the original
 scope and [commit history](audit-changes.md#changes-in-review-order).

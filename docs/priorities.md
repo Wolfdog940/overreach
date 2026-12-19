@@ -28,19 +28,29 @@ The [Garmin watch app backlog](https://github.com/droidsam1/overreach-monkey-clo
 9. [#816](https://github.com/droidsam1/overreach/issues/816) — Extract Plan display rows, recovery and replanning.
 10. [#817](https://github.com/droidsam1/overreach/issues/817) — Extract Today view prompts and deload sections.
 11. [#818](https://github.com/droidsam1/overreach/issues/818) — Extract Today view options and navigation sections.
-12. [#761](https://github.com/droidsam1/overreach/issues/761) — Run the coaching benchmark with Claude and deterministic scoring.
-14. [#763](https://github.com/droidsam1/overreach/issues/763) — Judge coaching answers and publish benchmark results.
-15. [#779](https://github.com/droidsam1/overreach/issues/779) — Build synthetic cases and clean controls for the review benchmark.
-16. [#781](https://github.com/droidsam1/overreach/issues/781) — Run the review benchmark and publish reviewer scores.
-17. [#769](https://github.com/droidsam1/overreach/issues/769) — Collect merged PR delivery metrics.
-18. [#773](https://github.com/droidsam1/overreach/issues/773) — Protect the coaching manifest in Claude Code.
-19. [#775](https://github.com/droidsam1/overreach/issues/775) — Check repository rules against staged changes before committing.
-20. [#774](https://github.com/droidsam1/overreach/issues/774) — Run fast local checks when Claude Code stops.
-21. [#776](https://github.com/droidsam1/overreach/issues/776) — Wire repository guardrails into Codex hooks.
-22. [#777](https://github.com/droidsam1/overreach/issues/777) — Protect generated coaching fixtures from direct edits.
-23. [#778](https://github.com/droidsam1/overreach/issues/778) — Document the repository agent hooks.
+12. [#837](https://github.com/droidsam1/overreach/issues/837) — Audit accessibility on seeded main screens.
+13. [#838](https://github.com/droidsam1/overreach/issues/838) — Run the device audit and capture matrix.
+14. [#839](https://github.com/droidsam1/overreach/issues/839) — Review simulator captures against the iPhone UX guide.
+15. [#840](https://github.com/droidsam1/overreach/issues/840) — Restore the frozen v1 backup into SwiftData.
+16. [#841](https://github.com/droidsam1/overreach/issues/841) — Generate a short iPhone device checklist.
+17. [#842](https://github.com/droidsam1/overreach/issues/842) — Add an iPhone device check report form.
+18. [#843](https://github.com/droidsam1/overreach/issues/843) — Design backup records for recommendation outcomes.
+19. [#845](https://github.com/droidsam1/overreach/issues/845) — Report aggregate next-set pilot outcomes locally.
+20. [#761](https://github.com/droidsam1/overreach/issues/761) — Run the coaching benchmark with Claude and deterministic scoring.
+21. [#763](https://github.com/droidsam1/overreach/issues/763) — Judge coaching answers and publish benchmark results.
+22. [#779](https://github.com/droidsam1/overreach/issues/779) — Build synthetic cases and clean controls for the review benchmark.
+23. [#781](https://github.com/droidsam1/overreach/issues/781) — Run the review benchmark and publish reviewer scores.
+24. [#769](https://github.com/droidsam1/overreach/issues/769) — Collect merged PR delivery metrics.
+25. [#773](https://github.com/droidsam1/overreach/issues/773) — Protect the coaching manifest in Claude Code.
+26. [#775](https://github.com/droidsam1/overreach/issues/775) — Check repository rules against staged changes before committing.
+27. [#774](https://github.com/droidsam1/overreach/issues/774) — Run fast local checks when Claude Code stops.
+28. [#776](https://github.com/droidsam1/overreach/issues/776) — Wire repository guardrails into Codex hooks.
+29. [#777](https://github.com/droidsam1/overreach/issues/777) — Protect generated coaching fixtures from direct edits.
+30. [#778](https://github.com/droidsam1/overreach/issues/778) — Document the repository agent hooks.
 
 ## Tracking
+
+- [#836](https://github.com/droidsam1/overreach/issues/836) — Product validation through CI, local replay and iPhone checks.
 
 - [#40](https://github.com/droidsam1/overreach/issues/40) — Unified activity log shipped. Device checks moved to #21.
 - [#672](https://github.com/droidsam1/overreach/issues/672) — Layout fix shipped in #714. Device validation remains.
@@ -69,6 +79,7 @@ The [Garmin watch app backlog](https://github.com/droidsam1/overreach-monkey-clo
 
 ## Deferred
 
+- [#844](https://github.com/droidsam1/overreach/issues/844) — Persist next-set outcomes after the owner chooses the recording default in #836.
 - [#724](https://github.com/droidsam1/overreach/issues/724) — Waiting for the owner to decide whether to start diagnostics now.
 - [#768](https://github.com/droidsam1/overreach/issues/768) — In-app coaching waits for coaching benchmark results (#763).
 - [#789](https://github.com/droidsam1/overreach/issues/789) — In-app coaching waits for coaching benchmark results (#763).
