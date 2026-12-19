@@ -12,6 +12,18 @@ Confidence is higher in the tested model behavior than in recovery across app la
 can follow the repository protocols and shared readiness rules. The production storage fallback is easy to
 miss because the temporary store satisfies the same interface as durable storage.
 
+### Issue follow-up
+
+The [issue review](audit-issues.md) accounts for all 94 open issues at the follow-up snapshot.
+Nine deliverables passed local checks. Seven have partial results, including the iPhone restore
+check, accessibility matrix and coaching benchmark. Nine more had prior implementation on main.
+The remaining 69 rely on device evidence, decisions, dependencies, other PRs or tracking work.
+
+The follow-up protects file confirmation across dialog dismissal and guards manual writes after
+a failed folder restore. The guard lives in the current model. Relaunch and recovery after partial
+writes still need device tests. The new CI workflow is manual. No new outcome recording is enabled.
+The hook configurations apply in enabled, trusted clients. The Git pre-commit hook is optional.
+
 ## Maintainability
 
 Paths and line numbers below refer to the audit baseline. The three change scenarios are design checks.
@@ -82,14 +94,15 @@ The following fault checks are static reasoning.
 - **Baseline.** Windows checks for repository rules, file budgets and 2,478 translated strings passed.
   [CI run 50469565149](https://github.com/droidsam1/overreach/actions/runs/50469565149) passed Core on
   Linux and macOS, offline CLI, Kit, simulator build and UI steps. No per-method counts were available.
-- **Branch.** Local repository rules, file budgets, 2,483 translations, changed-line length and whitespace
+- **Original backup changes.** Local repository rules, file budgets, 2,483 translations, changed-line length and whitespace
   checks passed. `py -3 scripts/check-local.py` exited 1 because Docker was unavailable. Swift, SwiftLint,
   Xcode and GitHub CLI were unavailable. The nine added tests have not run. Branch CI is pending.
   No live health services, real devices, scientific validation or branch protection settings were tested.
 
 ## Next actions
 
-1. Run Core, Kit and simulator CI on the proposed head. Require all nine new tests to pass.
+1. Run Core, Kit and simulator CI, including the original nine regressions, the two additional
+   restore checks and the frozen backup test. Dispatch the device checks separately.
 2. Force startup failure and verify temporary saves cannot appear durable. Then relaunch a disk-backed
    test installation and verify a completed workout appears exactly once.
 3. Interrupt restoration after an early write. Verify the UI reports the partial state and retry converges
@@ -100,12 +113,14 @@ The following fault checks are static reasoning.
 | Field | Details |
 | --- | --- |
 | Target | [`droidsam1/overreach`](https://github.com/droidsam1/overreach) on `main` |
-| Suggested title | `fix(backup): protect existing backups during folder selection and automatic writes` |
+| Suggested title | `fix(backup): protect existing backups and verify restore paths` |
 | Source branch | `fix/code-audit` |
 | Status | Local only. Direct push was denied (HTTP 403). Publication requires a writable fork or upstream access. |
 | PR link | Pending submission |
 
-Open the PR in English after local checks. Link this report, record the PR URL here and verify CI on the final head.
+The local branch consolidates the audit. Submit focused PRs for backup recovery, device validation,
+the outcome proposal, coaching, metrics and hooks. Link this report and record each URL and CI result
+against its actual head. The merge commits below synchronize upstream work without changing earlier IDs.
 
 ## Changes in review order
 
@@ -123,4 +138,31 @@ The branch starts at `eb9515b9f5a5`. Review the commits below from oldest to new
 | [`b10eaa95074e`](https://github.com/droidsam1/overreach/commit/b10eaa95074e808ccdaf3826512b576e79c5c889) | fix(backup): activate selected folders only after recovery succeeds | Addressed review findings on folder selection, conflicts and retry. | Localization and budgets passed. Three more tests pending. |
 | [`189dec9a9371`](https://github.com/droidsam1/overreach/commit/189dec9a937146242b4ab663e3492cc546e553cb) | docs(audit): record recovery review changes | Updated evidence. | Compared with Git. |
 | [`e933dab60e0a`](https://github.com/droidsam1/overreach/commit/e933dab60e0a344ebcc500a31c03d75fc6d22947) | fix(backup): retain the selected folder through alert dismissal | Separated dismissal from cancellation. Preserved unrelated backups after conflicts. | Static checks passed. Integration tests pending. |
-| This report | docs(audit): update restore test coverage | Recorded the final review changes. | Verified commit list. |
+| [`01b714e39d9a`](https://github.com/droidsam1/overreach/commit/01b714e39d9add6909af96fe3019ef994bfe4d1e) | docs(audit): update restore test coverage | Original restore review and verification limits. | Commit list checked. |
+| [`a77ae4243070`](https://github.com/droidsam1/overreach/commit/a77ae42430700ac001b6f3bfbe212497e8dc893c) | chore(audit): sync upstream workflow and coaching changes | Brought CI and coaching tools through PR #847 into the audit branch. | Merge checked. |
+| [`25550581cef7`](https://github.com/droidsam1/overreach/commit/25550581cef7053cb1c2fe27c11aa7de0ef4571f) | test(backup): restore the frozen v1 snapshot through SwiftData (#840) | Shared the frozen fixture between Core and Kit. Added repeat restore and export checks. | Fixture hash passed. Kit pending. |
+| [`b23a8889e863`](https://github.com/droidsam1/overreach/commit/b23a8889e863df56bbf11d4dc80cd66e0827ad77) | test(ui): audit seeded iPhone screens and attach each state (#837) | Added seeded UI audits and kept them separate from default UI runs. | Shell syntax passed. Simulator pending. |
+| [`7e66b621936c`](https://github.com/droidsam1/overreach/commit/7e66b621936c63ef54742c805f47c19fa45debd1) | ci(ui): collect manual device checks and document capture review (#838) | Added a manual four-job workflow and capture review guide for #839. | YAML and failure manifest passed. |
+| [`26c8deb59f0c`](https://github.com/droidsam1/overreach/commit/26c8deb59f0c253b4a8699acafd0c0a4b006a77f) | docs(adr): propose versioned workout recommendation outcomes (#843) | Defined ownership, compatibility and replay denominators without enabling recording. | Repository checks passed. |
+| [`1116b3abc817`](https://github.com/droidsam1/overreach/commit/1116b3abc817ef4e81190e6fb338d050eb250855) | feat(coaching): add opt-in answer judge | Added an optional coaching judge, fake client and publication instructions for #763. | Offline tests passed. Approval pending. |
+| [`7a9f0ebbaf9f`](https://github.com/droidsam1/overreach/commit/7a9f0ebbaf9f06d95bc33b3d469422d0c62ea67a) | fix(coaching): specify judge response schema | Specified response fields, quotation checks and reporting for #763. | Synthetic fixtures passed. |
+| [`89026b6c85aa`](https://github.com/droidsam1/overreach/commit/89026b6c85aa07d1a8b74114c413f1ad92b96921) | chore(audit): sync revised tooling priorities | Integrated the tooling queue from PR #851. | Merge checked. |
+| [`7deff44e2ee7`](https://github.com/droidsam1/overreach/commit/7deff44e2ee79cbdea868b9d3765f45d0342f622) | feat(tooling): generate short iPhone device checklist | Generated a bounded list from issue sections for #841. | Synthetic checks passed. |
+| [`13289698f96f`](https://github.com/droidsam1/overreach/commit/13289698f96fd2ef7935cda4f16bb5c5c929cecf) | chore(github): add iPhone device check report form | Added build, configuration, per-step outcome and note fields for #842. | YAML parsed. |
+| [`3e8655e0e3c6`](https://github.com/droidsam1/overreach/commit/3e8655e0e3c699eaa3d86a0d36c20001c2b26cb0) | fix(tooling): make device checklist runnable and safe | Handled API objects, BOM input and extra report steps in #841 and #842. | Fixture tests passed. |
+| [`c2ab855d0653`](https://github.com/droidsam1/overreach/commit/c2ab855d0653c35fa979898f8cf46bc8351c5199) | fix(tooling): align device checks with recovery steps | Aligned backup safety steps, install instructions and example responses for #11 and #21. | Checklist tests passed. |
+| [`954b5b3b9d62`](https://github.com/droidsam1/overreach/commit/954b5b3b9d62d422f74f88dda31b07b4fe3830e0) | feat(tooling): check staged repository rules in isolation (#775) | Added optional staged validation, installation instructions and isolated Git tests. | Three tests passed. |
+| [`2745ce6355d9`](https://github.com/droidsam1/overreach/commit/2745ce6355d9c5e698fb9c309afd0410dc6f3044) | feat(hooks): protect the coaching manifest before Claude edits (#773) | Added Claude edit checks and shared literal Bash target detection. | Synthetic events passed. |
+| [`e40ed8a97b06`](https://github.com/droidsam1/overreach/commit/e40ed8a97b066bc87cb0383033c7b068a6fc9964) | fix(coaching): report unjudged runs with null rubric ratings (#763) | Fixed the report for the default runner’s null ratings. | Regression reproduced and passed. |
+| [`be868da3a902`](https://github.com/droidsam1/overreach/commit/be868da3a9029778d8c23970b0c4e50865d600b0) | fix(tooling): distinguish device setup from timed checks (#841) | Labeled untimed prerequisites in the checklist and instructions. | Seven tests passed. |
+| [`78bb8b500d6e`](https://github.com/droidsam1/overreach/commit/78bb8b500d6ed621a662decd0867e0b7d746d893) | feat(hooks): run fast offline checks on Claude Stop (#774) | Added fast local checks and a Stop retry guard. | Four tests passed. |
+| [`e895c95d03cc`](https://github.com/droidsam1/overreach/commit/e895c95d03cc532e5df016b93f8bfc29550a50e1) | feat(hooks): reuse repository checks in trusted Codex projects (#776) | Added Codex patch, Bash and Stop adapters plus trust guidance. | Offline tests passed. |
+| [`452ce3578dac`](https://github.com/droidsam1/overreach/commit/452ce3578dac94f8e7e4dd11e5f9cfd1d6672555) | feat(hooks): route coaching context edits through the generator (#777) | Guarded generated contexts in both clients and covered generator absence. | Hook tests passed. |
+| [`6580ccc24904`](https://github.com/droidsam1/overreach/commit/6580ccc24904c0b4b13f421f44cb617cd7b341b6) | docs(agents): map repository hooks and activation (#778) | Linked local settings and installation from AGENTS.md. | Repository checks passed. |
+| [`74cdf3c8b086`](https://github.com/droidsam1/overreach/commit/74cdf3c8b086b4c60e41f003c687c535cd76caab) | feat(tooling): collect merged PR delivery metrics with coverage | Added aggregate delivery metrics with explicit missing history for #769. | Ten mocked tests passed. |
+| [`f52af9d3f19b`](https://github.com/droidsam1/overreach/commit/f52af9d3f19b2f87daa3b2357c393a06296408ba) | fix(coaching): skip judge calls when no answer is available (#763) | Skipped empty replies after provider failure in both scoring paths. | Regression reproduced. Eleven tests passed. |
+| [`7a2b77c79eba`](https://github.com/droidsam1/overreach/commit/7a2b77c79eba19b70c70f022cfd702dff2ef621c) | fix(backup): retain confirmed file bytes through dialog dismissal (#11) | Preserved file data through SwiftUI dismissal. Explicit cancel and invalid replacement clear it. | Kit regression pending. |
+| [`7d2a152b69c5`](https://github.com/droidsam1/overreach/commit/7d2a152b69c570c32a59f803b862b6f312ec2e99) | fix(backup): guard manual and automatic writes after restore conflicts (#11) | Applied the same write guard to both backup paths while a conflicting source is protected. | Kit regression pending. |
+| [`6d946e23088b`](https://github.com/droidsam1/overreach/commit/6d946e23088b92ae0b070c78b315eaa990e00d6e) | fix(hooks): distinguish quoted arguments and shell comments (#773) | Kept comments from hiding following commands and quoted operators from blocking reads. | Six protection tests passed. |
+| [`74ab986ffa65`](https://github.com/droidsam1/overreach/commit/74ab986ffa655794edf1b0702a1a43e660ebf7ef) | docs(backup): match the restore picker label in device checks (#841) | Matched the Settings picker across the device guide, form and sample. | Seven tests passed. |
+| This report | docs(audit): reconcile open issues and record verification by commit | Updated the tracked report and issue register. | Checked against Git and the issue snapshot. |
