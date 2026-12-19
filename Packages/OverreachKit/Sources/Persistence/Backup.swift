@@ -15,6 +15,10 @@ public actor RepositoryBackupService: BackupService {
     private let garmin: (any GarminBackupStore)?
     private let destination: any BackupDestination
     private let appVersion: String?
+    // Workout and check-in saves bypass the Settings model and share this service.
+    private var protectedSource: BackupDocument?
+    private var restoresInFlight = 0
+    private var restoreGeneration = 0
 
     /// Wide enough to cover every check-in ever stored.
     private static let allDays = CalendarDay(year: 1970, month: 1, day: 1)...CalendarDay(year: 9999, month: 12, day: 31)
@@ -54,15 +58,20 @@ public actor RepositoryBackupService: BackupService {
     }
 
     public func backUp(now: Date) async throws -> BackupSummary {
+        guard restoresInFlight == 0 else { throw BackupError.wouldOverwriteWithEmpty }
+        let generation = restoreGeneration
         guard await destination.isConfigured() else { throw BackupError.notConfigured }
         let document = try await makeDocument(now: now)
         if let existing = try await latestBackup() {
+            guard existing != protectedSource else { throw BackupError.wouldOverwriteWithEmpty }
             let missingSessions = document.sessions.isEmpty && !existing.sessions.isEmpty
             let missingGarmin = document.garmin == nil && existing.summary.hasGarminData
             if missingSessions || missingGarmin || (existing.hasUserData && !document.hasUserData) {
                 throw BackupError.wouldOverwriteWithEmpty
             }
         }
+        // A restore may have started while the snapshot was being assembled.
+        guard generation == restoreGeneration else { throw BackupError.wouldOverwriteWithEmpty }
         try await destination.write(try BackupCodec.encode(document), at: now)
         return document.summary
     }
@@ -89,6 +98,23 @@ public actor RepositoryBackupService: BackupService {
 
     public func restore(from data: Data) async throws -> BackupSummary {
         let document = try BackupCodec.decode(data)
+        restoresInFlight += 1
+        restoreGeneration += 1
+        defer { restoresInFlight -= 1 }
+        do {
+            try await merge(document)
+        } catch {
+            // A failed import from another folder must not pause the active destination.
+            if let active = try? await latestBackup(), active == document {
+                protectedSource = active
+            }
+            throw error
+        }
+        if protectedSource == document { protectedSource = nil }
+        return document.summary
+    }
+
+    private func merge(_ document: BackupDocument) async throws {
         if !document.hasRecords && document.profile != AthleteProfile() {
             let current = try await profiles.profile()
             if current != AthleteProfile() && current != document.profile { throw BackupError.profileConflict }
@@ -114,7 +140,6 @@ public actor RepositoryBackupService: BackupService {
         if let backup = document.garmin {
             try await garmin?.restoreBackup(backup)
         }
-        return document.summary
     }
 
     public func hasUserData() async throws -> Bool {

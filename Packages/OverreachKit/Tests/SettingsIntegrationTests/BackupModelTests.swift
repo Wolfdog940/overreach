@@ -192,7 +192,8 @@ struct BackupModelTests {
         let bytes = try BackupCodec.encode(backup)
         await destination.write(bytes, at: backup.createdAt)
         let store = InMemoryStore(profile: AthleteProfile(goal: TrainingGoal(kind: .strength)))
-        let model = BackupModel(service: service(store, destination))
+        let backupService = service(store, destination)
+        let model = BackupModel(service: backupService)
         await model.chooseFolder(FileManager.default.temporaryDirectory, forRestore: true)
         model.isOfferingRestore = false
         await model.acceptRestoreOffer()
@@ -200,6 +201,9 @@ struct BackupModelTests {
         await model.backUpNow()
         #expect(await destination.latest() == bytes)
         await model.backUpIfConfigured()
+        #expect(await destination.latest() == bytes)
+        // Check-ins and workout saves use the service directly, bypassing Settings.
+        #expect(await backupService.backUpIfConfigured(now: .now) == false)
         #expect(await destination.latest() == bytes)
     }
 
@@ -216,13 +220,15 @@ struct BackupModelTests {
         model.isOfferingRestore = false
         await model.acceptRestoreOffer()
         #expect(model.message?.contains("different profile") == true)
+        #expect(await backupService.backUpIfConfigured(now: .now))
         await model.backUpIfConfigured()
         #expect(try await backupService.latestBackup()?.profile == profile)
         #expect(await destination.latest(in: folder) == bytes)
     }
 
-    @Test func failedRestoreKeepsTheFolderInactiveUntilRetrySucceeds() async throws {
-        let destination = MemoryDestination(configured: false)
+    @Test(arguments: [false, true])
+    func failedRestoreProtectsTheFolderUntilRetrySucceeds(alreadyActive: Bool) async throws {
+        let destination = MemoryDestination(configured: alreadyActive)
         let routine = Routine(name: "Mobility", kind: .mobility)
         let backup = BackupDocument(createdAt: .now, routines: [routine])
         let bytes = try BackupCodec.encode(backup)
@@ -238,11 +244,13 @@ struct BackupModelTests {
         await model.chooseFolder(folder)
         await model.acceptRestoreOffer()
         await model.backUpIfConfigured()
-        #expect(await destination.isConfigured() == false)
+        #expect(await backupService.backUpIfConfigured(now: .now) == false)
+        #expect(await destination.isConfigured() == alreadyActive)
         #expect(await destination.latest() == bytes)
         await model.chooseFolder(folder)
         await model.acceptRestoreOffer()
         #expect(await routines.allRoutines() == [routine])
         #expect(await destination.isConfigured())
+        #expect(await backupService.backUpIfConfigured(now: .now))
     }
 }
