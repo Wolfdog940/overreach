@@ -131,6 +131,10 @@ public final class BackupModel {
             message = nil
         } catch BackupError.notConfigured {
             message = L10n.text("Choose a backup folder first.")
+        } catch BackupError.newerFormat {
+            message = L10n.text("This backup was made by a newer version of Overreach. Update the app first.")
+        } catch BackupError.notABackup {
+            message = L10n.text("That file is not an Overreach backup.")
         } catch BackupError.wouldOverwriteWithEmpty {
             message = L10n.text("The backup contains data this device is missing. Restore it before backing up.")
         } catch {

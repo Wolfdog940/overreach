@@ -110,6 +110,27 @@ struct BackupServiceTests {
         #expect(try await empty.latestBackup()?.sessions.count == 1)
     }
 
+    @Test func unreadableBackupsSurviveManualAndAutomaticWrites() async throws {
+        let now = Date(timeIntervalSince1970: 1_790_000_000)
+        let newer = BackupDocument(formatVersion: BackupDocument.currentFormatVersion + 1, createdAt: now)
+        let invalid = Data("{".utf8)
+        let cases: [(Data, BackupError)] = [
+            (try BackupCodec.encode(newer), .newerFormat(newer.formatVersion)),
+            (invalid, .notABackup),
+        ]
+        for (original, error) in cases {
+            let destination = MemoryDestination()
+            await destination.write(original, at: now)
+            let service = makeService(store: await populatedStore(), destination: destination)
+
+            await #expect(throws: error) {
+                try await service.backUp(now: now.addingTimeInterval(1))
+            }
+            #expect(await service.backUpIfConfigured(now: now.addingTimeInterval(2)) == false)
+            #expect(await destination.files == [now: original])
+        }
+    }
+
     @Test func garminOnlyBackupIsExportedAndProtectedUntilRestore() async throws {
         let day = CalendarDay(year: 2026, month: 11, day: 27)
         var metrics = DailyMetrics(day: day, sources: [.garmin])
@@ -154,6 +175,7 @@ struct FolderBackupDestinationTests {
         #expect(await destination.isConfigured() == false)
         try await destination.configure(folder: folder)
         #expect(await destination.isConfigured())
+        #expect(try await destination.latest() == nil)
 
         for day in 0..<4 {
             try await destination.write(Data("backup \(day)".utf8), at: Date(timeIntervalSince1970: 1_790_000_000 + Double(day) * 86_400))

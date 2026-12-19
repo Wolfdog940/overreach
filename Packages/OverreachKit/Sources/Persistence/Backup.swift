@@ -56,7 +56,7 @@ public actor RepositoryBackupService: BackupService {
     public func backUp(now: Date) async throws -> BackupSummary {
         guard await destination.isConfigured() else { throw BackupError.notConfigured }
         let document = try await makeDocument(now: now)
-        if let existing = try? await latestBackup() {
+        if let existing = try await latestBackup() {
             let missingSessions = document.sessions.isEmpty && !existing.sessions.isEmpty
             let missingGarmin = document.garmin == nil && existing.summary.hasGarminData
             if missingSessions || missingGarmin { throw BackupError.wouldOverwriteWithEmpty }
@@ -190,8 +190,11 @@ public actor FolderBackupDestination: BackupDestination {
         let accessing = folder.startAccessingSecurityScopedResource()
         defer { if accessing { folder.stopAccessingSecurityScopedResource() } }
         let file = folder.appendingPathComponent(BackupCodec.fileName)
-        guard FileManager.default.fileExists(atPath: file.path) else { return nil }
-        return try Data(contentsOf: file)
+        do {
+            return try Data(contentsOf: file)
+        } catch let error as CocoaError where error.code == .fileReadNoSuchFile || error.code == .fileNoSuchFile {
+            return nil
+        }
     }
 
     private func resolveFolder() throws -> URL {

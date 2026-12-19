@@ -63,6 +63,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
   caveat about heat, hills and fatigue and the shared evidence disclaimer.
 
 ### Fixed
+- Manual and automatic backups preserve the existing file when it cannot be read or uses a newer format.
 - Today and Plan recognize a compatible easy run on a nearby date, including optional runs done a day early (#629).
 - Train previews the actual weekly target and muscle work before reducing strength sessions, labels lost sets
   explicitly and reports unknown inputs instead of promising equal gains. Routines stay unchanged (#579).
