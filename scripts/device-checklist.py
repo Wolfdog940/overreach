@@ -15,7 +15,8 @@ ITEM = re.compile(r"^-\s+Action:\s*(.*?)\s*\|\s*Observe:\s*(.*?)\s*\|\s*Minutes:
 
 
 def load_issues(path: Path) -> list[dict]:
-    value = json.loads(path.read_text(encoding="utf-8"))
+    raw = sys.stdin.buffer.read() if str(path) == "-" else path.read_bytes()
+    value = json.loads(raw.decode("utf-8-sig"))
     if isinstance(value, dict):
         value = value.get("items", [value])
     if not isinstance(value, list):
@@ -27,7 +28,7 @@ def checklist(issues: list[dict]) -> list[tuple[int, str, str, int]]:
     rows = []
     total = 0
     for issue in sorted(issues, key=lambda item: int(item.get("number", 0))):
-        if issue.get("state", "open") != "open" or "pull_request" in issue:
+        if issue.get("state", "open") != "open" or issue.get("pull_request") is not None:
             continue
         body = issue.get("body") or ""
         match = SECTION.search(body)
@@ -55,7 +56,7 @@ def checklist(issues: list[dict]) -> list[tuple[int, str, str, int]]:
 
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("issues", type=Path, help="JSON from GitHub's issues API (or synthetic issue JSON)")
+    parser.add_argument("issues", type=Path, help="GitHub issue JSON file, synthetic fixture, or - for stdin")
     args = parser.parse_args()
     try:
         rows = checklist(load_issues(args.issues))

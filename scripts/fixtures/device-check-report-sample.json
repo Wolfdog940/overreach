@@ -1,0 +1,14 @@
+{
+  "originating_issue": "#11 and #21",
+  "build": "synthetic-build-001",
+  "iphone": "synthetic-device",
+  "ios": "synthetic-iOS",
+  "configuration": "Synthetic disposable app data only; default text size; light appearance",
+  "steps": [
+    {"origin": "#11", "step": "Re-sign with the same bundle ID", "status": "Pass", "note": "Synthetic workout remained."},
+    {"origin": "#11", "step": "External backup verification before deletion", "status": "Fail", "note": "Stopped before removal because the synthetic backup could not be verified."},
+    {"origin": "#11", "step": "Delete, reinstall, and restore", "status": "Unsure / not run", "note": "Not run after the safety stop."},
+    {"origin": "#21", "step": "First-set logging", "status": "Pass", "note": "Synthetic interaction completed; timing and hesitation recorded."},
+    {"origin": "#90", "step": "Additional checklist item", "status": "Unsure / not run", "note": "Example of reporting any additional step and its originating issue."}
+  ]
+}

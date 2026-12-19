@@ -62,10 +62,26 @@ body:
       label: Re-signing note
       description: Brief observation; exclude personal and health records.
   - type: dropdown
+    id: backup_result
+    attributes:
+      label: External backup verification before deletion (#11)
+      description: Was a synthetic backup file verified outside the app? Stop before deletion if not.
+      options:
+        - Pass
+        - Fail
+        - Unsure / not run
+    validations:
+      required: true
+  - type: textarea
+    id: backup_note
+    attributes:
+      label: External backup verification note
+      description: State whether deletion was stopped; exclude personal and health records.
+  - type: dropdown
     id: reinstall_result
     attributes:
       label: Delete, reinstall, and restore external backup (#11)
-      description: Was the app empty after reinstall, and could the external backup restore the workout?
+      description: Was the synthetic app data restored? Only run after verifying the external backup file.
       options:
         - Pass
         - Fail
@@ -109,3 +125,9 @@ body:
     attributes:
       label: First set note
       description: Optionally record elapsed time, taps, wrong turns, or hesitation. No workout or health details.
+  - type: textarea
+    id: additional_steps
+    attributes:
+      label: Additional checklist steps
+      description: Any number of extra steps, one per line. Include origin, status and a short privacy safe note.
+      placeholder: "Origin: #90 | Step: Find the latest recovery period | Status: Pass | Note: Completed without a wrong turn."

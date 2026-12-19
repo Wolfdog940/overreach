@@ -2,6 +2,10 @@
 """Offline contract checks for device-checklist.py."""
 
 import importlib.util
+import json
+import subprocess
+import sys
+import tempfile
 import unittest
 from pathlib import Path
 
@@ -25,8 +29,34 @@ class DeviceChecklistTests(unittest.TestCase):
         issues = [
             {"number": 1, "state": "closed", "body": "## Device check\n- Action: A. | Observe: B. | Minutes: 1"},
             {"number": 2, "pull_request": {}, "body": "## Device check\n- Action: A. | Observe: B. | Minutes: 1"},
+            {"number": 3, "pull_request": None, "body": "## Device check\n- Action: A. | Observe: B. | Minutes: 1"},
         ]
-        self.assertEqual(module.checklist(issues), [])
+        self.assertEqual(len(module.checklist(issues)), 1)
+
+    def test_checked_in_synthetic_example_generates_all_four_steps(self):
+        fixture = SCRIPT.parent / "fixtures" / "device-check-issues.json"
+        result = subprocess.run([sys.executable, str(SCRIPT), str(fixture)], capture_output=True, text=True, check=True)
+        self.assertEqual(result.stdout.count(". [ ] Issue #"), 4)
+        self.assertIn("10 minutes maximum", result.stdout)
+
+    def test_loads_bom_prefixed_powershell_json(self):
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "issues.json"
+            body = "## Device check\n- Action: A. | Observe: B. | Minutes: 1"
+            path.write_bytes(bytes((0xEF, 0xBB, 0xBF)) + json.dumps([{"number": 1, "body": body}]).encode())
+            self.assertEqual(len(module.checklist(module.load_issues(path))), 1)
+
+    def test_form_sample_covers_all_statuses_and_additional_origins(self):
+        fixtures = SCRIPT.parent / "fixtures"
+        sample = json.loads((fixtures / "device-check-report-sample.json").read_text(encoding="utf-8"))
+        statuses = {step["status"] for step in sample["steps"]}
+        self.assertEqual(statuses, {"Pass", "Fail", "Unsure / not run"})
+        self.assertTrue(all(step["origin"].startswith("#") and step["note"] for step in sample["steps"]))
+        form = (SCRIPT.parents[1] / ".github" / "ISSUE_TEMPLATE" / "device-check.yml").read_text(encoding="utf-8")
+        for field in ("resign_result", "backup_result", "reinstall_result", "health_signing_result", "first_set_result", "additional_steps"):
+            self.assertIn(f"id: {field}", form)
+        for status in statuses:
+            self.assertIn(f"- {status}", form)
 
     def test_rejects_malformed_action(self):
         with self.assertRaises(ValueError):
