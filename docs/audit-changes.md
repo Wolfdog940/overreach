@@ -84,12 +84,12 @@ The following fault checks are static reasoning.
   Linux and macOS, offline CLI, Kit, simulator build and UI steps. No per-method counts were available.
 - **Branch.** Local repository rules, file budgets, 2,483 translations, changed-line length and whitespace
   checks passed. `py -3 scripts/check-local.py` exited 1 because Docker was unavailable. Swift, SwiftLint,
-  Xcode and GitHub CLI were unavailable. The eight added tests have not run. Branch CI is pending.
+  Xcode and GitHub CLI were unavailable. The nine added tests have not run. Branch CI is pending.
   No live health services, real devices, scientific validation or branch protection settings were tested.
 
 ## Next actions
 
-1. Run Core, Kit and simulator CI on the proposed head. Require all eight new tests to pass.
+1. Run Core, Kit and simulator CI on the proposed head. Require all nine new tests to pass.
 2. Force startup failure and verify temporary saves cannot appear durable. Then relaunch a disk-backed
    test installation and verify a completed workout appears exactly once.
 3. Interrupt restoration after an early write. Verify the UI reports the partial state and retry converges
@@ -113,12 +113,14 @@ The branch starts at `eb9515b9f5a5`. Review the commits below from oldest to new
 
 | Commit | Subject | What changed and why | Verification |
 | --- | --- | --- | --- |
-| [`af111edb6d39`](https://github.com/droidsam1/overreach/commit/af111edb6d392d9ec08f92d7010d6e0343ad7875) | chore(git): keep the local audit prompt out of version control | Added `/AUDIT.md` to [`.gitignore`](../.gitignore). The rule applies only to the root prompt, leaving the report visible in the PR. | `git check-ignore` confirmed that only the prompt is ignored. The staged diff passed the whitespace check. |
-| [`4b51f134350b`](https://github.com/droidsam1/overreach/commit/4b51f134350bdf99de4b149e6f8f6773dd8752e3) | docs(audit): add a commit-by-commit change report | Added `docs/audit-changes.md` with the overall scope, review order and verification results. | Verified the staged report, its commit reference and the repository rules. |
+| [`af111edb6d39`](https://github.com/droidsam1/overreach/commit/af111edb6d392d9ec08f92d7010d6e0343ad7875) | chore(git): keep the local audit prompt out of version control | Ignored only the root prompt. | `git check-ignore` passed. |
+| [`4b51f134350b`](https://github.com/droidsam1/overreach/commit/4b51f134350bdf99de4b149e6f8f6773dd8752e3) | docs(audit): add a commit-by-commit change report | Added the tracked report. | Repository rules passed. |
 | [`da062f52da61`](https://github.com/droidsam1/overreach/commit/da062f52da61f73f9e0b1558ec93c60e3ec45ae3) | docs(audit): record the pull request workflow | Added the target, publication status and review steps. | Checked the branch, commit references and repository rules. |
 | [`c8e0b8b44636`](https://github.com/droidsam1/overreach/commit/c8e0b8b44636077be1d06a238ed78b4f6c226133) | fix(backup): preserve unreadable and newer backups | Finding 1. Persistence now distinguishes absence from read failure. Settings surfaces format errors. Added a write regression test and changelog entry. | Static checks passed. Kit execution pending. |
 | [`361d4729a074`](https://github.com/droidsam1/overreach/commit/361d4729a074888eafa978fe7418e3741488228b) | fix(backup): protect data saved before the first workout | Finding 2. Updated Domain, Persistence, Settings, localization and changelog. Added four tests for personal data and restore behavior. | Static checks passed. Core and Kit execution pending. |
 | [`d26f102a4ad2`](https://github.com/droidsam1/overreach/commit/d26f102a4ad20e39be5bcf2236a79e78b23173d8) | docs(audit): report findings and backup verification limits | Recorded findings and coverage. | Checked Git history. |
 | [`5aba3b040723`](https://github.com/droidsam1/overreach/commit/5aba3b04072309c8dfae84a317b683dd3715d7cd) | refactor(backup): inspect folders without enabling writes | Added read-only folder preview to Domain, Persistence and test doubles. | Whitespace passed. Kit pending. |
 | [`b10eaa95074e`](https://github.com/droidsam1/overreach/commit/b10eaa95074e808ccdaf3826512b576e79c5c889) | fix(backup): activate selected folders only after recovery succeeds | Addressed review findings on folder selection, conflicts and retry. | Localization and budgets passed. Three more tests pending. |
-| This report | docs(audit): record recovery review changes | Updated evidence and commit list. | Compared with Git. |
+| [`189dec9a9371`](https://github.com/droidsam1/overreach/commit/189dec9a937146242b4ab663e3492cc546e553cb) | docs(audit): record recovery review changes | Updated evidence. | Compared with Git. |
+| [`e933dab60e0a`](https://github.com/droidsam1/overreach/commit/e933dab60e0a344ebcc500a31c03d75fc6d22947) | fix(backup): retain the selected folder through alert dismissal | Separated dismissal from cancellation. Preserved unrelated backups after conflicts. | Static checks passed. Integration tests pending. |
+| This report | docs(audit): update restore test coverage | Recorded the final review changes. | Verified commit list. |
