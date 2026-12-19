@@ -22,6 +22,7 @@ public final class BackupModel {
     public var isRequestingFolderChoice = false
 
     private var pendingData: Data?
+    private var candidateFolder: URL?
     private let service: any BackupService
     private let clock: @Sendable () -> Date
 
@@ -114,24 +115,22 @@ public final class BackupModel {
     }
 
     public func chooseFolder(_ url: URL, forRestore: Bool = false) async {
+        guard !isWorking else { return }
+        isWorking = true
+        defer { isWorking = false }
         message = nil
         restoreOffer = nil
+        candidateFolder = nil
         do {
-            try await service.configure(folder: url)
-            isConfigured = await service.isConfigured()
-            folderName = await service.folderName()
-            lastBackup = nil
-            hasUserData = try await service.hasUserData()
-            let existing = try await service.latestBackup()
-            lastBackup = existing?.summary
-            // Setup may already have saved the user's answers before they chose Restore.
-            if let existing, existing.hasUserData && (forRestore || !hasUserData) {
+            // A setup profile must not authorize writes to a folder we have not restored yet.
+            if let existing = try await service.previewBackup(in: url), existing.hasUserData {
+                candidateFolder = url
                 restoreOffer = existing.summary
             } else if forRestore {
-                message = L10n.text(
-                    "No recent backup found in this folder. Check that it is still available, then back up now."
-                )
+                message = L10n.text("No backup found. Choose the folder containing your backup.")
             } else {
+                try await service.configure(folder: url)
+                await load()
                 await backUpNow()
             }
         } catch BackupError.newerFormat {
@@ -197,7 +196,9 @@ public final class BackupModel {
     }
 
     public func confirmRestore() async {
-        guard let data = pendingData else { return }
+        guard !isWorking, let data = pendingData else { return }
+        isWorking = true
+        defer { isWorking = false }
         await restore(data)
         pendingData = nil
         pendingRestore = nil
@@ -218,10 +219,20 @@ public final class BackupModel {
     }
 
     public func acceptRestoreOffer() async {
+        guard !isWorking else { return }
+        isWorking = true
+        defer { isWorking = false }
         restoreOffer = nil
         do {
-            guard let backup = try await service.latestBackup() else { return }
-            await restore(try BackupCodec.encode(backup))
+            let folder = candidateFolder
+            let backup: BackupDocument?
+            if let folder {
+                backup = try await service.previewBackup(in: folder)
+            } else {
+                backup = try await service.latestBackup()
+            }
+            guard let backup, backup.hasUserData else { throw BackupError.notABackup }
+            await restore(try BackupCodec.encode(backup), thenConfigure: folder)
         } catch {
             message = L10n.text("Restore failed.")
         }
@@ -229,27 +240,40 @@ public final class BackupModel {
 
     public func declineRestoreOffer() {
         restoreOffer = nil
+        candidateFolder = nil
     }
 
     /// Automatic backup (after a session, when the app goes to the background). Silent when not configured.
     public func backUpIfConfigured() async {
-        guard restoreOffer == nil else { return }
+        guard !isWorking, restoreOffer == nil, candidateFolder == nil else { return }
         if await service.backUpIfConfigured(now: clock()) {
             lastBackup = try? await service.latestBackup()?.summary
         }
         hasUserData = (try? await service.hasUserData()) ?? hasUserData
     }
 
-    private func restore(_ data: Data) async {
-        isWorking = true
-        defer { isWorking = false }
+    private func restore(_ data: Data, thenConfigure folder: URL? = nil) async {
         do {
             let summary = try await service.restore(from: data)
+            if let folder {
+                do {
+                    try await service.configure(folder: folder)
+                    candidateFolder = nil
+                    await load()
+                } catch {
+                    message = L10n.text("Backup restored. Choose a folder to enable automatic backups.")
+                    return
+                }
+            }
             if summary.sessions == 0 && !summary.hasGarminData {
                 message = L10n.text("Backup restored.")
             } else {
                 message = L10n.format("Restored {1} sessions.", summary.sessions) + Self.garminDetails(summary)
             }
+        } catch BackupError.profileConflict {
+            message = L10n.text(
+                "This backup contains only a different profile. Your profile and the backup are unchanged."
+            )
         } catch {
             message = L10n.text("Restore failed. Nothing already on this device was removed.")
         }

@@ -3273,6 +3273,23 @@
         }
       }
     },
+    "Backup restored. Choose a folder to enable automatic backups.": {
+      "extractionState": "manual",
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Copia restaurada. Elige una carpeta para activar las copias automáticas."
+          }
+        },
+        "gl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Copia restaurada. Escolle un cartafol para activar as copias automáticas."
+          }
+        }
+      }
+    },
     "Backups include imported Garmin activities and daily health metrics when available.": {
       "extractionState": "manual",
       "localizations": {
@@ -18250,6 +18267,23 @@
         }
       }
     },
+    "No backup found. Choose the folder containing your backup.": {
+      "extractionState": "manual",
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No se encontró ninguna copia de seguridad. Elige la carpeta que contiene tu copia."
+          }
+        },
+        "gl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Non se atopou ningunha copia de seguranza. Escolle o cartafol que contén a túa copia."
+          }
+        }
+      }
+    },
     "No changes to your blocks or runs.": {
       "extractionState": "manual",
       "localizations": {
@@ -32389,6 +32423,23 @@
           "stringUnit": {
             "state": "translated",
             "value": "Coxa"
+          }
+        }
+      }
+    },
+    "This backup contains only a different profile. Your profile and the backup are unchanged.": {
+      "extractionState": "manual",
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Esta copia solo contiene un perfil diferente. Tu perfil y la copia no se han modificado."
+          }
+        },
+        "gl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Esta copia só contén un perfil diferente. O teu perfil e a copia non se modificaron."
           }
         }
       }

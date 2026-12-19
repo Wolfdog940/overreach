@@ -79,8 +79,12 @@ public struct BackupDocument: Hashable, Codable, Sendable {
 
     /// A backup can contain personal data before the first workout is recorded.
     public var hasUserData: Bool {
+        hasRecords || profile != AthleteProfile()
+    }
+
+    public var hasRecords: Bool {
         !sessions.isEmpty || garmin?.isEmpty == false || !routines.isEmpty || !exercises.isEmpty
-            || !checkIns.isEmpty || !progressionSettings.isEmpty || profile != AthleteProfile()
+            || !checkIns.isEmpty || !progressionSettings.isEmpty
     }
 
     public var summary: BackupSummary {
@@ -132,6 +136,8 @@ public enum BackupError: Error, Equatable, Sendable {
     case folderUnavailable
     /// The folder holds data absent from this device, typically after a reinstall.
     case wouldOverwriteWithEmpty
+    /// A profile-only restore cannot replace a different profile already on the device.
+    case profileConflict
 }
 
 /// Encoding, decoding and selection rules for backups. Pure, so it is tested on Linux.

@@ -89,6 +89,10 @@ public actor RepositoryBackupService: BackupService {
 
     public func restore(from data: Data) async throws -> BackupSummary {
         let document = try BackupCodec.decode(data)
+        if !document.hasRecords && document.profile != AthleteProfile() {
+            let current = try await profiles.profile()
+            if current != AthleteProfile() && current != document.profile { throw BackupError.profileConflict }
+        }
         // Exercises first, so restored sessions never point to missing exercises.
         for exercise in document.exercises {
             try await exercises.save(exercise)

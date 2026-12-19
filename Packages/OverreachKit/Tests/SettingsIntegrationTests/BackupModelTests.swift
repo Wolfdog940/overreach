@@ -18,6 +18,21 @@ private actor MemoryDestination: BackupDestination {
     func latest() -> Data? { latestData }
 }
 
+private actor FailFirstRoutineSave: RoutineRepository {
+    private var shouldFail = true
+    private var saved: [Routine] = []
+
+    func allRoutines() -> [Routine] { saved }
+    func deleteRoutine(id: UUID) { saved.removeAll { $0.id == id } }
+    func save(_ routine: Routine) throws {
+        if shouldFail {
+            shouldFail = false
+            throw CocoaError(.fileWriteOutOfSpace)
+        }
+        saved.append(routine)
+    }
+}
+
 private func service(_ store: InMemoryStore, _ destination: MemoryDestination) -> RepositoryBackupService {
     RepositoryBackupService(
         workouts: store, exercises: store, checkIns: store, profiles: store, progression: store, routines: store,
@@ -101,5 +116,66 @@ struct BackupModelTests {
         model.prepareRestore(fileData: Data("Date,Exercise Name\n".utf8))
         #expect(model.pendingRestore == nil)
         #expect(model.message != nil)
+    }
+
+    @Test func choosingAnExistingFolderAfterSetupOffersRecoveryBeforeWriting() async throws {
+        let now = Date(timeIntervalSince1970: 1_790_000_000)
+        let backups = [
+            BackupDocument(createdAt: now, routines: [Routine(name: "Mobility", kind: .mobility)]),
+            BackupDocument(createdAt: now, sessions: [StrengthSession(name: "Push", startedAt: now)]),
+        ]
+        for backup in backups {
+            let destination = MemoryDestination(configured: false)
+            let bytes = try BackupCodec.encode(backup)
+            await destination.write(bytes, at: now)
+            let store = InMemoryStore(profile: AthleteProfile(goal: TrainingGoal(kind: .strength)))
+            let model = BackupModel(service: service(store, destination))
+            await model.chooseFolder(FileManager.default.temporaryDirectory)
+            #expect(model.restoreOffer == backup.summary)
+            #expect(await destination.isConfigured() == false)
+            #expect(await destination.latest() == bytes)
+        }
+    }
+
+    @Test func conflictingProfileOnlyRestoreKeepsTheOriginalFile() async throws {
+        let destination = MemoryDestination(configured: false)
+        let backup = BackupDocument(createdAt: .now, profile: AthleteProfile(birthYear: 1985))
+        let bytes = try BackupCodec.encode(backup)
+        await destination.write(bytes, at: backup.createdAt)
+        let profile = AthleteProfile(goal: TrainingGoal(kind: .strength))
+        let store = InMemoryStore(profile: profile)
+        let model = BackupModel(service: service(store, destination))
+        await model.chooseFolder(FileManager.default.temporaryDirectory, forRestore: true)
+        await model.acceptRestoreOffer()
+        #expect(model.message?.contains("different profile") == true)
+        await model.backUpIfConfigured()
+        #expect(await store.profile() == profile)
+        #expect(await destination.isConfigured() == false)
+        #expect(await destination.latest() == bytes)
+    }
+
+    @Test func failedRestoreKeepsTheFolderInactiveUntilRetrySucceeds() async throws {
+        let destination = MemoryDestination(configured: false)
+        let routine = Routine(name: "Mobility", kind: .mobility)
+        let backup = BackupDocument(createdAt: .now, routines: [routine])
+        let bytes = try BackupCodec.encode(backup)
+        await destination.write(bytes, at: backup.createdAt)
+        let store = InMemoryStore(profile: AthleteProfile(goal: TrainingGoal(kind: .strength)))
+        let routines = FailFirstRoutineSave()
+        let backupService = RepositoryBackupService(
+            workouts: store, exercises: store, checkIns: store, profiles: store, progression: store,
+            routines: routines, destination: destination
+        )
+        let model = BackupModel(service: backupService)
+        let folder = FileManager.default.temporaryDirectory
+        await model.chooseFolder(folder)
+        await model.acceptRestoreOffer()
+        await model.backUpIfConfigured()
+        #expect(await destination.isConfigured() == false)
+        #expect(await destination.latest() == bytes)
+        await model.chooseFolder(folder)
+        await model.acceptRestoreOffer()
+        #expect(await routines.allRoutines() == [routine])
+        #expect(await destination.isConfigured())
     }
 }
