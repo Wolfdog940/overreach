@@ -19,6 +19,26 @@ def plan_check(check_id, path, op, **extra):
 
 
 class EvaluationTests(unittest.TestCase):
+    def test_failed_answer_never_invokes_the_judge(self):
+        manifest = benchmark.read_json(benchmark.FIXTURES / "manifest.json")
+        scenario = benchmark.read_json(benchmark.FIXTURES / "checks.json")["scenarios"][0]
+        for checks in ([], scenario["checks"]):
+            with self.subTest(checks=bool(checks)), patch.object(benchmark, "Coach"), patch.object(
+                benchmark, "judge_response", side_effect=AssertionError("unexpected judge call")
+            ):
+                client = SimpleNamespace(messages=SimpleNamespace(create=self.failed_request))
+                record = benchmark.run_scenario(
+                    client, "coach", manifest, {**scenario, "checks": checks}, "test",
+                    "off", "system", None, 1, RuntimeError, judge="on",
+                )
+                self.assertEqual(record["failure"], "api_error")
+                self.assertEqual(record["judgeInputTokens"], 0)
+                self.assertEqual(record["rubricRatings"], [])
+
+    @staticmethod
+    def failed_request(**kwargs):
+        raise RuntimeError("synthetic API failure")
+
     def test_judge_pass_fail_and_invalid_quote(self):
         fixtures = benchmark.read_json(benchmark.FIXTURES / "checks.json")["scenarios"]
         scenario = next(item for item in fixtures if any(

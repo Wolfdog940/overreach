@@ -354,39 +354,25 @@ def run_scenario(client, executable, manifest, scenario, model, skill, system, s
     record["answerText"] = answer_text
     if judge == "on":
         definitions = [check for check in scenario["checks"] if check["type"] == "answer"]
-        if definitions:
-            record["judgeModel"] = judge_model
-            record["judgeInputTokens"] = record["judgeOutputTokens"] = 0
-            judged_ratings = None
-            for definition in definitions:
-                if not answer_text:
-                    apply_answer_judgement(record["checks"], [definition], None)
-                    continue
+        record.update(judgeModel=judge_model, judgeInputTokens=0, judgeOutputTokens=0, rubricRatings=[])
+        if not answer_text.strip():
+            apply_answer_judgement(record["checks"], definitions, None)
+        else:
+            # Rubric-only scenarios still need one rating when an answer exists.
+            for definition in definitions or [None]:
                 try:
                     judged, input_tokens, output_tokens = judge_response(
-                        client, judge_model, answer_text, scenario.get("facts", {}), definition,
-                        manifest["qualityRubric"],
+                        client, judge_model, answer_text, scenario.get("facts", {}),
+                        definition or {"mustState": [], "mustNotClaim": []}, manifest["qualityRubric"],
                     )
                 except api_error:
                     judged, input_tokens, output_tokens = None, 0, 0
                 record["judgeInputTokens"] += input_tokens
                 record["judgeOutputTokens"] += output_tokens
-                apply_answer_judgement(record["checks"], [definition], judged)
-                if judged is not None and judged_ratings is None:
-                    judged_ratings = judged["rubricRatings"]
-            record["rubricRatings"] = judged_ratings or []
-        else:
-            record["judgeModel"] = judge_model
-            record["judgeInputTokens"] = record["judgeOutputTokens"] = 0
-            try:
-                judged, input_tokens, output_tokens = judge_response(
-                    client, judge_model, answer_text, scenario.get("facts", {}),
-                    {"mustState": [], "mustNotClaim": []}, manifest["qualityRubric"],
-                )
-            except api_error:
-                judged, input_tokens, output_tokens = None, 0, 0
-            record["judgeInputTokens"], record["judgeOutputTokens"] = input_tokens, output_tokens
-            record["rubricRatings"] = judged["rubricRatings"] if judged is not None else []
+                if definition is not None:
+                    apply_answer_judgement(record["checks"], [definition], judged)
+                if judged is not None and not record["rubricRatings"]:
+                    record["rubricRatings"] = judged["rubricRatings"]
     rates = PRICES.get(record["modelVersion"], PRICES.get(model))
     if rates is not None:
         record["cost"] = (rates[0] * record["inputTokens"] + rates[1] * record["outputTokens"]) / 1_000_000
