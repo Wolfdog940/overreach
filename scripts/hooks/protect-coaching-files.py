@@ -19,6 +19,9 @@ def protected_reason(path, cwd):
     target = (Path(cwd) / path).resolve()
     if target == BENCHMARK / "manifest.json":
         return "The coaching benchmark manifest.json is protected. Leave it unchanged."
+    contexts = BENCHMARK / "contexts"
+    if (target == contexts or contexts in target.parents) and (ROOT / "scripts/build-benchmark-contexts.py").is_file():
+        return "Generated contexts are protected. Edit and run scripts/build-benchmark-contexts.py instead."
     return None
 
 

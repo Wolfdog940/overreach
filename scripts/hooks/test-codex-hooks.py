@@ -38,6 +38,13 @@ class CodexTests(unittest.TestCase):
         self.tool("Bash", f"cat {MANIFEST}", 0)
         self.tool("Bash", f"echo hello > {MANIFEST}", 2)
 
+    def test_generated_context_patch_and_generator(self):
+        target = "scripts/fixtures/coaching-benchmark/contexts/example.json"
+        patch = f"*** Begin Patch\n*** Add File: {target}\n+{{}}\n*** End Patch"
+        self.assertIn("build-benchmark-contexts.py", self.tool("apply_patch", patch, 2))
+        self.tool("Bash", f"cat {target}", 0)
+        self.tool("Bash", "python3 scripts/build-benchmark-contexts.py", 0)
+
     def test_stop_failure_and_retry(self):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)

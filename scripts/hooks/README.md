@@ -31,7 +31,9 @@ requires `python3` on PATH. The clients control trust and activation. See the
 [Codex hooks reference](https://developers.openai.com/codex/hooks/) and
 [Claude Code hooks reference](https://code.claude.com/docs/en/hooks).
 
-Before a tool runs, both adapters check literal targets against the coaching manifest. Claude covers
+Before a tool runs, both adapters check literal targets against the coaching manifest. When the
+generator exists they also protect the generated `contexts/` tree. Change and run
+[`build-benchmark-contexts.py`](../build-benchmark-contexts.py) to regenerate it. Claude covers
 Edit, Write and MultiEdit. Codex covers patch additions, updates, moves and deletions. The shared
 Bash check recognizes literal output redirects, tee, cp destinations, mv, rm, touch and in-place sed.
 It cannot inspect arbitrary scripts, expansions, wrappers or changes of directory inside a command.
