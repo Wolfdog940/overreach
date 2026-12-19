@@ -101,10 +101,10 @@ public final class BackupModel {
         set { if !newValue { cancelRestore() } }
     }
 
-    /// Drives the fresh-install restore offer; setting it to `false` declines.
+    /// Both buttons dismiss the alert before the Restore task can run. Only "Not now" discards the folder.
     public var isOfferingRestore: Bool {
         get { restoreOffer != nil }
-        set { if !newValue { declineRestoreOffer() } }
+        set { if !newValue { restoreOffer = nil } }
     }
 
     public func load() async {
@@ -233,7 +233,13 @@ public final class BackupModel {
             }
             guard let backup, backup.hasUserData else { throw BackupError.notABackup }
             await restore(try BackupCodec.encode(backup), thenConfigure: folder)
+            // After a failed import, keep a matching source protected. An unrelated active backup
+            // can still run, even if the user never retries the selected folder.
+            if candidateFolder != nil, try await service.latestBackup() != backup {
+                candidateFolder = nil
+            }
         } catch {
+            candidateFolder = nil
             message = L10n.text("Restore failed.")
         }
     }

@@ -6,14 +6,18 @@ import Testing
 
 private actor MemoryDestination: BackupDestination {
     private var latestData: Data?
+    private let candidateData: Data?
     private var configured: Bool
 
-    init(configured: Bool = true) { self.configured = configured }
+    init(configured: Bool = true, candidateData: Data? = nil) {
+        self.configured = configured
+        self.candidateData = candidateData
+    }
 
     func isConfigured() -> Bool { configured }
     func folderName() -> String? { "Memory" }
     func configure(folder: URL) { configured = true }
-    func latest(in folder: URL) -> Data? { latestData }
+    func latest(in folder: URL) -> Data? { candidateData ?? latestData }
     func write(_ data: Data, at date: Date) { latestData = data }
     func latest() -> Data? { latestData }
 }
@@ -71,7 +75,7 @@ struct BackupModelTests {
     }
 
     @Test func routineOnlyBackupSurvivesFolderSelectionAndBackgrounding() async throws {
-        let destination = MemoryDestination()
+        let destination = MemoryDestination(configured: false)
         let routine = Routine(name: "Mobility", exerciseIDs: [], kind: .mobility)
         let original = BackupDocument(createdAt: Date(timeIntervalSince1970: 1_790_000_000), routines: [routine])
         let bytes = try BackupCodec.encode(original)
@@ -85,7 +89,10 @@ struct BackupModelTests {
         await model.backUpIfConfigured()
         #expect(await destination.latest() == bytes)
 
+        // SwiftUI dismisses the alert before the Restore button's task resumes.
+        model.isOfferingRestore = false
         await model.acceptRestoreOffer()
+        #expect(await destination.isConfigured())
         #expect(await fresh.allRoutines() == [routine])
         #expect(model.message == "Backup restored.")
         await model.checkRestoreOffer()
@@ -152,6 +159,24 @@ struct BackupModelTests {
         #expect(await store.profile() == profile)
         #expect(await destination.isConfigured() == false)
         #expect(await destination.latest() == bytes)
+    }
+
+    @Test func conflictInAnotherFolderDoesNotDisableActiveBackups() async throws {
+        let candidate = BackupDocument(createdAt: .now, profile: AthleteProfile(birthYear: 1985))
+        let bytes = try BackupCodec.encode(candidate)
+        let destination = MemoryDestination(candidateData: bytes)
+        let profile = AthleteProfile(goal: TrainingGoal(kind: .strength))
+        let store = InMemoryStore(profile: profile)
+        let backupService = service(store, destination)
+        let model = BackupModel(service: backupService)
+        let folder = FileManager.default.temporaryDirectory
+        await model.chooseFolder(folder)
+        model.isOfferingRestore = false
+        await model.acceptRestoreOffer()
+        #expect(model.message?.contains("different profile") == true)
+        await model.backUpIfConfigured()
+        #expect(try await backupService.latestBackup()?.profile == profile)
+        #expect(await destination.latest(in: folder) == bytes)
     }
 
     @Test func failedRestoreKeepsTheFolderInactiveUntilRetrySucceeds() async throws {
