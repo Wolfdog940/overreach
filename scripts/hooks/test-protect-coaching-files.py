@@ -40,6 +40,12 @@ class ProtectionTests(unittest.TestCase):
             with self.subTest(command=command):
                 self.check("Bash", True, command=command)
 
+    def test_shell_comments_and_quoted_operators(self):
+        self.check("Bash", True, command=f"echo ok # note\nrm {MANIFEST}")
+        self.check("Bash", False, command=f"printf '%s' '>' {MANIFEST}")
+        self.check("Bash", False, command=f'printf "%s" ">>" {MANIFEST}')
+        self.check("Bash", False, command=f"echo ok # rm {MANIFEST}")
+
     def test_reads_and_unrelated_writes(self):
         for command in [
             f"cat {MANIFEST} > copy", f"cp {MANIFEST} copy", f"sed -n '1p' {MANIFEST}",

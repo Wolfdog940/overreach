@@ -7,6 +7,7 @@ a guard against mistakes. Shell expansions, wrappers, scripts and changes of
 directory within a command are outside its scope.
 """
 import json
+import re
 import shlex
 import sys
 from pathlib import Path
@@ -39,21 +40,33 @@ def write_arguments(words):
         yield from (arg for arg in args if not arg.startswith("-"))
 
 
+# Preserve quoting until operators and comments have been distinguished from literal arguments.
+TOKEN = re.compile(
+    r"""(?P<comment>\#[^\n]*)|(?P<operator>&>>?|>\||>&|>>?|<<<|<<|<&|[<;&|\n])"""
+    r"""|(?P<word>(?:'[^']*'|"(?:\\.|[^"\\])*"|\\.|[^\s;&|<>'"\\])+)"""
+)
+
+
 def bash_targets(command):
-    lexer = shlex.shlex(command, posix=True, punctuation_chars=";&|<>\n")
-    lexer.whitespace = " \t\r"
-    lexer.whitespace_split = True
     words = []
-    for token in lexer:
-        if token in {">", ">>", ">|", "&>", "&>>", ">&"}:
-            yield next(lexer, "")
-        elif token in {"<", "<<", "<<<", "<&"}:
-            next(lexer, None)
-        elif token and not token.strip(";&|\n"):
+    redirect = None
+    for token in TOKEN.finditer(command):
+        if token.lastgroup == "comment":
+            continue
+        operator = token["operator"]
+        if operator in {";", "&", "|", "\n"}:
             yield from write_arguments(words)
             words = []
+            redirect = None
+        elif operator:
+            redirect = operator
         else:
-            words.append(token)
+            word = shlex.split(token["word"])[0]
+            if redirect is None:
+                words.append(word)
+            elif ">" in redirect:
+                yield word
+            redirect = None
     yield from write_arguments(words)
 
 
