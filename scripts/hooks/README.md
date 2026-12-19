@@ -22,3 +22,20 @@ The hook checks out the active index in a temporary directory, runs that snapsho
 `scripts/check-repo.py` and returns its exit status. Stage any fixes before retrying.
 Working tree changes outside the index cannot repair a staged error. To test the hook without
 changing your checkout, run `python3 scripts/hooks/test-pre-commit.py`.
+
+## Agent checks
+
+Review the project commands before trusting a checkout. The [Codex project configuration](../../.codex/hooks.json)
+uses Git and Python 3 (`py -3` on Windows). The [Claude Code configuration](../../.claude/settings.json)
+requires `python3` on PATH. The clients control trust and activation. See the
+[Codex hooks reference](https://developers.openai.com/codex/hooks/) and
+[Claude Code hooks reference](https://code.claude.com/docs/en/hooks).
+
+Before a tool runs, both adapters check literal targets against the coaching manifest. Claude covers
+Edit, Write and MultiEdit. Codex covers patch additions, updates, moves and deletions. The shared
+Bash check recognizes literal output redirects, tee, cp destinations, mv, rm, touch and in-place sed.
+It cannot inspect arbitrary scripts, expansions, wrappers or changes of directory inside a command.
+
+On Stop both adapters run `scripts/check-local.py --fast` once for line endings and repository rules.
+The retry guard skips a repeated Stop. Use the optional Git hook above for staged content and the
+full local checks before opening a PR.
