@@ -47,6 +47,31 @@ private func service(_ store: InMemoryStore, _ destination: MemoryDestination) -
 @MainActor
 @Suite("BackupModel")
 struct BackupModelTests {
+    @Test func fileConfirmationSurvivesDialogDismissalAndHonorsCancellation() async throws {
+        let store = InMemoryStore()
+        let model = BackupModel(service: service(store, MemoryDestination()))
+        let routine = Routine(name: "Mobility", kind: .mobility)
+        let data = try BackupCodec.encode(BackupDocument(createdAt: .now, routines: [routine]))
+
+        model.prepareRestore(fileData: data)
+        model.cancelRestore()
+        await model.confirmRestore()
+        #expect(await store.allRoutines().isEmpty)
+
+        model.prepareRestore(fileData: data)
+        model.isConfirmingRestore = false
+        model.prepareRestore(fileData: Data())
+        await model.confirmRestore()
+        #expect(await store.allRoutines().isEmpty)
+
+        model.prepareRestore(fileData: data)
+        #expect(model.isConfirmingRestore)
+        model.isConfirmingRestore = false
+        await model.confirmRestore()
+        #expect(await store.allRoutines() == [routine])
+        #expect(model.pendingRestore == nil)
+    }
+
     @Test func freshInstallIsOfferedTheLatestBackup() async throws {
         let destination = MemoryDestination()
         let original = InMemoryStore()

@@ -95,10 +95,10 @@ public final class BackupModel {
         date.formatted(date: .abbreviated, time: .shortened)
     }
 
-    /// Drives the restore confirmation; setting it to `false` cancels.
+    /// SwiftUI dismisses the dialog before the button's task runs. Only Cancel discards the bytes.
     public var isConfirmingRestore: Bool {
         get { pendingRestore != nil }
-        set { if !newValue { cancelRestore() } }
+        set { if !newValue { pendingRestore = nil } }
     }
 
     /// Both buttons dismiss the alert before the Restore task can run. Only "Not now" discards the folder.
@@ -184,6 +184,7 @@ public final class BackupModel {
 
     /// Reads a backup file and asks for confirmation before restoring.
     public func prepareRestore(fileData: Data) {
+        cancelRestore()
         do {
             pendingRestore = try BackupCodec.decode(fileData).summary
             pendingData = fileData
@@ -197,11 +198,10 @@ public final class BackupModel {
 
     public func confirmRestore() async {
         guard !isWorking, let data = pendingData else { return }
+        cancelRestore()
         isWorking = true
         defer { isWorking = false }
         await restore(data)
-        pendingData = nil
-        pendingRestore = nil
     }
 
     public func cancelRestore() {
