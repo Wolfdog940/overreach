@@ -9,8 +9,9 @@ approved model commands with `--judge on --runs 1`, then generate the table dire
 JSONL files:
 
 ```sh
-python3 scripts/eval_coaching.py --coach "$coach" --model <approved-model> --judge on --runs 1 --out eval-results/<model>.jsonl
-python3 scripts/eval_coaching.py --report eval-results/<model>.jsonl
+python3 scripts/eval_coaching.py --coach "${coach:?}" --model "${model:?}" --judge on \
+    --judge-model "${judge_model:?}" --runs 1 --out "eval-results/$model.jsonl"
+python3 scripts/eval_coaching.py --report "eval-results/$model.jsonl"
 ```
 
 Paste the exact `--report` output here after the authorized run. This file intentionally contains

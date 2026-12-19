@@ -241,6 +241,7 @@ class EvaluationTests(unittest.TestCase):
                 self.assertEqual(record["modelVersion"], "test-v1")
                 self.assertIsNone(record["cost"])
                 self.assertEqual(record["availabilityChecked"], not validation_unavailable)
+                self.assertIn(scenario["id"], benchmark.markdown_report([record]))
                 json.dumps(record)
 
     def test_current_input_failure_is_still_a_harness_error(self):

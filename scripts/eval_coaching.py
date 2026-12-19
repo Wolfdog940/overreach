@@ -410,7 +410,7 @@ def markdown_report(records):
             row.append(f"{scored.count('pass') / len(scored):.0%}" if scored else "—")
         row.append(str(sum(status == "judge_error" for record in group
                            for status in record.get("checks", {}).values())))
-        ratings = [item["rating"] for record in group for item in record.get("rubricRatings", [])
+        ratings = [item["rating"] for record in group for item in (record.get("rubricRatings") or [])
                    if isinstance(item, dict) and type(item.get("rating")) is int]
         row.append(f"{mean(ratings):.2f}" if ratings else "—")
         row.extend(
