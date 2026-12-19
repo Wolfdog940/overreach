@@ -45,7 +45,10 @@ public final class BackupModel {
     /// "A backup with 120 sessions from … was found in your backup folder."
     public var restoreOfferMessage: String? {
         restoreOffer.map {
-            L10n.format(
+            if $0.sessions == 0 && !$0.hasGarminData {
+                return L10n.format("A backup from {1} was found in your backup folder.", Self.dateText($0.createdAt))
+            }
+            return L10n.format(
                 "A backup with {1} sessions from {2} was found in your backup folder.",
                 $0.sessions, Self.dateText($0.createdAt)
             ) + Self.garminDetails($0)
@@ -110,14 +113,31 @@ public final class BackupModel {
         lastBackup = try? await service.latestBackup()?.summary
     }
 
-    public func chooseFolder(_ url: URL) async {
+    public func chooseFolder(_ url: URL, forRestore: Bool = false) async {
+        message = nil
+        restoreOffer = nil
         do {
             try await service.configure(folder: url)
-            await load()
-            // A folder with an existing backup on a device without data (e.g. after a reinstall): offer to restore
-            // instead of backing up an empty store over it.
-            await checkRestoreOffer()
-            if restoreOffer == nil { await backUpNow() }
+            isConfigured = await service.isConfigured()
+            folderName = await service.folderName()
+            lastBackup = nil
+            hasUserData = try await service.hasUserData()
+            let existing = try await service.latestBackup()
+            lastBackup = existing?.summary
+            // Setup may already have saved the user's answers before they chose Restore.
+            if let existing, existing.hasUserData && (forRestore || !hasUserData) {
+                restoreOffer = existing.summary
+            } else if forRestore {
+                message = L10n.text(
+                    "No recent backup found in this folder. Check that it is still available, then back up now."
+                )
+            } else {
+                await backUpNow()
+            }
+        } catch BackupError.newerFormat {
+            message = L10n.text("This backup was made by a newer version of Overreach. Update the app first.")
+        } catch BackupError.notABackup {
+            message = L10n.text("That file is not an Overreach backup.")
         } catch {
             message = L10n.text("Could not use that folder.")
         }
@@ -193,8 +213,7 @@ public final class BackupModel {
     /// On launch: if the store is empty and the backup folder has a backup, offer to restore it.
     public func checkRestoreOffer() async {
         guard (try? await service.hasUserData()) == false,
-              let backup = try? await service.latestBackup(),
-              backup.summary.sessions > 0 || backup.summary.hasGarminData else { return }
+              let backup = try? await service.latestBackup(), backup.hasUserData else { return }
         restoreOffer = backup.summary
     }
 
@@ -214,6 +233,7 @@ public final class BackupModel {
 
     /// Automatic backup (after a session, when the app goes to the background). Silent when not configured.
     public func backUpIfConfigured() async {
+        guard restoreOffer == nil else { return }
         if await service.backUpIfConfigured(now: clock()) {
             lastBackup = try? await service.latestBackup()?.summary
         }
@@ -225,7 +245,11 @@ public final class BackupModel {
         defer { isWorking = false }
         do {
             let summary = try await service.restore(from: data)
-            message = L10n.format("Restored {1} sessions.", summary.sessions) + Self.garminDetails(summary)
+            if summary.sessions == 0 && !summary.hasGarminData {
+                message = L10n.text("Backup restored.")
+            } else {
+                message = L10n.format("Restored {1} sessions.", summary.sessions) + Self.garminDetails(summary)
+            }
         } catch {
             message = L10n.text("Restore failed. Nothing already on this device was removed.")
         }

@@ -494,6 +494,23 @@
         }
       }
     },
+    "A backup from {1} was found in your backup folder.": {
+      "extractionState": "manual",
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Se encontró una copia de seguridad del {1} en tu carpeta de copias de seguridad."
+          }
+        },
+        "gl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Atopouse unha copia de seguranza do {1} no teu cartafol de copias de seguranza."
+          }
+        }
+      }
+    },
     "A backup with {1} sessions from {2} was found in your backup folder.": {
       "extractionState": "manual",
       "localizations": {
@@ -3235,6 +3252,23 @@
           "stringUnit": {
             "state": "translated",
             "value": "Avisos de copia, restaurar ao configurar e datos que seguirán léndose en futuras versións."
+          }
+        }
+      }
+    },
+    "Backup restored.": {
+      "extractionState": "manual",
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Copia de seguridad restaurada."
+          }
+        },
+        "gl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Copia de seguranza restaurada."
           }
         }
       }

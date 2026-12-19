@@ -51,6 +51,47 @@ struct BackupModelTests {
         #expect(model.restoreOffer == nil)
     }
 
+    @Test func routineOnlyBackupSurvivesFolderSelectionAndBackgrounding() async throws {
+        let destination = MemoryDestination()
+        let routine = Routine(name: "Mobility", exerciseIDs: [], kind: .mobility)
+        let original = BackupDocument(createdAt: Date(timeIntervalSince1970: 1_790_000_000), routines: [routine])
+        let bytes = try BackupCodec.encode(original)
+        await destination.write(bytes, at: original.createdAt)
+        let fresh = InMemoryStore()
+        let model = BackupModel(service: service(fresh, destination))
+
+        await model.chooseFolder(FileManager.default.temporaryDirectory)
+        #expect(model.restoreOffer == original.summary)
+        #expect(model.restoreOfferMessage?.hasPrefix("A backup from ") == true)
+        await model.backUpIfConfigured()
+        #expect(await destination.latest() == bytes)
+
+        await model.acceptRestoreOffer()
+        #expect(await fresh.allRoutines() == [routine])
+        #expect(model.message == "Backup restored.")
+        await model.checkRestoreOffer()
+        #expect(model.restoreOffer == nil)
+    }
+
+    @Test func onboardingAnswersDoNotSuppressAnExplicitRestore() async throws {
+        let destination = MemoryDestination()
+        let routine = Routine(name: "Mobility", kind: .mobility)
+        let original = BackupDocument(createdAt: .now, routines: [routine])
+        let bytes = try BackupCodec.encode(original)
+        await destination.write(bytes, at: original.createdAt)
+        let profile = AthleteProfile(goal: TrainingGoal(kind: .strength))
+        let store = InMemoryStore(profile: profile)
+        let model = BackupModel(service: service(store, destination))
+
+        await model.chooseFolder(FileManager.default.temporaryDirectory, forRestore: true)
+        #expect(model.restoreOffer == original.summary)
+        await model.backUpIfConfigured()
+        #expect(await destination.latest() == bytes)
+        await model.acceptRestoreOffer()
+        #expect(await store.allRoutines() == [routine])
+        #expect(await store.profile() == profile)
+    }
+
     @Test func rejectsFilesThatAreNotBackups() {
         let model = BackupModel(service: service(InMemoryStore(), MemoryDestination()))
         model.prepareRestore(fileData: Data("Date,Exercise Name\n".utf8))

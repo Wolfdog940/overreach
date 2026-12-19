@@ -110,6 +110,19 @@ struct BackupServiceTests {
         #expect(try await empty.latestBackup()?.sessions.count == 1)
     }
 
+    @Test func emptyStoreCannotReplaceARoutineOnlyBackup() async throws {
+        let destination = MemoryDestination()
+        let source = InMemoryStore()
+        let routine = Routine(name: "Mobility", kind: .mobility)
+        await source.save(routine)
+        let now = Date(timeIntervalSince1970: 1_790_000_000)
+        _ = try await makeService(store: source, destination: destination).backUp(now: now)
+
+        let fresh = makeService(store: InMemoryStore(exercises: ExerciseCatalog.builtIn), destination: destination)
+        #expect(await fresh.backUpIfConfigured(now: now.addingTimeInterval(1)) == false)
+        #expect(try await fresh.latestBackup()?.routines == [routine])
+    }
+
     @Test func unreadableBackupsSurviveManualAndAutomaticWrites() async throws {
         let now = Date(timeIntervalSince1970: 1_790_000_000)
         let newer = BackupDocument(formatVersion: BackupDocument.currentFormatVersion + 1, createdAt: now)

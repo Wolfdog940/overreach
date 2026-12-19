@@ -13,12 +13,12 @@ import UniformTypeIdentifiers
 public struct SettingsView<Library: View>: View {
     /// One file importer serves every picker (several `.fileImporter` modifiers on one view conflict).
     private enum FilePick {
-        case strongCSV, backupFolder, backupFile
+        case strongCSV, backupFolder, restoreFolder, backupFile
 
         var contentTypes: [UTType] {
             switch self {
             case .strongCSV: [.commaSeparatedText, .plainText, .text]
-            case .backupFolder: [.folder]
+            case .backupFolder, .restoreFolder: [.folder]
             case .backupFile: [.json]
             }
         }
@@ -110,7 +110,7 @@ public struct SettingsView<Library: View>: View {
         .task(id: backupModel.isRequestingFolderChoice) {
             guard backupModel.isRequestingFolderChoice else { return }
             backupModel.isRequestingFolderChoice = false
-            pick(.backupFolder)
+            pick(.restoreFolder)
         }
         .fileImporter(isPresented: $isPickingFile, allowedContentTypes: filePick.contentTypes) { result in
             handlePicked(result)
@@ -178,8 +178,9 @@ public struct SettingsView<Library: View>: View {
             return
         }
         switch filePick {
-        case .backupFolder:
-            Task { await backupModel.chooseFolder(url) }
+        case .backupFolder, .restoreFolder:
+            let forRestore = filePick == .restoreFolder
+            Task { await backupModel.chooseFolder(url, forRestore: forRestore) }
         case .strongCSV, .backupFile:
             let accessing = url.startAccessingSecurityScopedResource()
             defer { if accessing { url.stopAccessingSecurityScopedResource() } }
@@ -199,7 +200,7 @@ public struct SettingsView<Library: View>: View {
         switch filePick {
         case .strongCSV: importModel.fileCouldNotBeOpened()
         case .backupFile: backupModel.fileCouldNotBeOpened()
-        case .backupFolder: backupModel.folderCouldNotBeOpened()
+        case .backupFolder, .restoreFolder: backupModel.folderCouldNotBeOpened()
         }
     }
 

@@ -59,7 +59,9 @@ public actor RepositoryBackupService: BackupService {
         if let existing = try await latestBackup() {
             let missingSessions = document.sessions.isEmpty && !existing.sessions.isEmpty
             let missingGarmin = document.garmin == nil && existing.summary.hasGarminData
-            if missingSessions || missingGarmin { throw BackupError.wouldOverwriteWithEmpty }
+            if missingSessions || missingGarmin || (existing.hasUserData && !document.hasUserData) {
+                throw BackupError.wouldOverwriteWithEmpty
+            }
         }
         try await destination.write(try BackupCodec.encode(document), at: now)
         return document.summary
@@ -109,7 +111,13 @@ public actor RepositoryBackupService: BackupService {
     public func hasUserData() async throws -> Bool {
         let sessions = try await workouts.sessions(from: .distantPast, to: .distantFuture)
         if !sessions.isEmpty { return true }
-        return await garmin?.backupSnapshot().isEmpty == false
+        if await garmin?.backupSnapshot().isEmpty == false { return true }
+        if try await routines.allRoutines().isEmpty == false { return true }
+        if try await checkIns.checkIns(in: Self.allDays).isEmpty == false { return true }
+        if try await progression.allProgressionSettings().isEmpty == false { return true }
+        if try await profiles.profile() != AthleteProfile() { return true }
+        let catalog = try await exercises.allExercises()
+        return !BackupCodec.exportableExercises(all: catalog).isEmpty
     }
 
     private func makeDocument(now: Date) async throws -> BackupDocument {

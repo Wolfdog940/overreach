@@ -77,6 +77,12 @@ public struct BackupDocument: Hashable, Codable, Sendable {
         )
     }
 
+    /// A backup can contain personal data before the first workout is recorded.
+    public var hasUserData: Bool {
+        !sessions.isEmpty || garmin?.isEmpty == false || !routines.isEmpty || !exercises.isEmpty
+            || !checkIns.isEmpty || !progressionSettings.isEmpty || profile != AthleteProfile()
+    }
+
     public var summary: BackupSummary {
         BackupSummary(
             createdAt: createdAt,
@@ -124,7 +130,7 @@ public enum BackupError: Error, Equatable, Sendable {
     case notConfigured
     /// The chosen folder can no longer be accessed (moved, deleted or permission lost).
     case folderUnavailable
-    /// The folder holds sessions or Garmin data absent from this device, typically after a reinstall.
+    /// The folder holds data absent from this device, typically after a reinstall.
     case wouldOverwriteWithEmpty
 }
 
