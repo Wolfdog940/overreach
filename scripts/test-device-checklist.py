@@ -3,6 +3,7 @@
 
 import importlib.util
 import json
+import re
 import subprocess
 import sys
 import tempfile
@@ -18,12 +19,13 @@ SPEC.loader.exec_module(module)
 class DeviceChecklistTests(unittest.TestCase):
     def test_extracts_steps_sorts_issues_and_caps_at_ten_minutes(self):
         issues = [
-            {"number": 21, "body": "## Device check\n- Action: Log a first set one-handed. | Observe: Record time and hesitation. | Minutes: 4"},
-            {"number": 11, "body": "## Device check\n- Action: Re-sign with the same bundle ID. | Observe: Confirm the saved workout remains. | Minutes: 3\n- Action: Delete and reinstall. | Observe: Restore the external backup. | Minutes: 2"},
+            {"number": 21, "body": "## Device check\n- Action: Log a first set one-handed. | Observe: Record time and hesitation. | Minutes: 6"},
+            {"number": 11, "body": "## Device check\n- Action: Re-sign with the same bundle ID. | Observe: Confirm the saved workout remains. | Minutes: 6"},
             {"number": 90, "body": "No device check"},
         ]
-        self.assertEqual([row[0] for row in module.checklist(issues)], [11, 11, 21])
-        self.assertEqual(sum(row[3] for row in module.checklist(issues)), 9)
+        rows = module.checklist(issues)
+        self.assertEqual([row[0] for row in rows], [11])
+        self.assertLessEqual(sum(row[3] for row in rows), module.MAX_MINUTES)
 
     def test_skips_closed_and_pull_requests(self):
         issues = [
@@ -36,8 +38,23 @@ class DeviceChecklistTests(unittest.TestCase):
     def test_checked_in_synthetic_example_generates_all_four_steps(self):
         fixture = SCRIPT.parent / "fixtures" / "device-check-issues.json"
         result = subprocess.run([sys.executable, str(SCRIPT), str(fixture)], capture_output=True, text=True, check=True)
-        self.assertEqual(result.stdout.count(". [ ] Issue #"), 4)
+        self.assertEqual(result.stdout.count(". [ ] Issue #"), 5)
         self.assertIn("10 minutes maximum", result.stdout)
+
+    def test_documented_actions_match_fixture_and_fit_budget(self):
+        fixture_path = SCRIPT.parent / "fixtures" / "device-check-issues.json"
+        fixture_rows = module.checklist(module.load_issues(fixture_path))
+        docs_path = SCRIPT.parents[1] / "docs" / "design" / "device-checklist.md"
+        docs = docs_path.read_text(encoding="utf-8")
+        documented_rows = []
+        for issue_number, heading in ((11, "## Ready to paste into #11"), (21, "## Ready to paste into #21")):
+            section = docs[docs.index(heading):]
+            fenced = re.search(r"```markdown\n(.*?)```", section, flags=re.DOTALL).group(1)
+            body = fenced
+            documented_rows.extend(module.checklist([{"number": issue_number, "body": body}]))
+        self.assertEqual(fixture_rows, documented_rows)
+        self.assertEqual(len(fixture_rows), 5)
+        self.assertEqual(sum(row[3] for row in fixture_rows), 10)
 
     def test_loads_bom_prefixed_powershell_json(self):
         with tempfile.TemporaryDirectory() as directory:

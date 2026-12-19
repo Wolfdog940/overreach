@@ -46,26 +46,10 @@ body:
     validations:
       required: true
   - type: dropdown
-    id: resign_result
-    attributes:
-      label: Re-signing with the same bundle ID (#11)
-      description: Did the existing SwiftData workout remain after re-signing?
-      options:
-        - Pass
-        - Fail
-        - Unsure / not run
-    validations:
-      required: true
-  - type: textarea
-    id: resign_note
-    attributes:
-      label: Re-signing note
-      description: Brief observation; exclude personal and health records.
-  - type: dropdown
     id: backup_result
     attributes:
-      label: External backup verification before deletion (#11)
-      description: Was a synthetic backup file verified outside the app? Stop before deletion if not.
+      label: External synthetic backup verification before deletion (#11, step 1)
+      description: Save to Files outside the app and verify readable. If failed, stop all later retention steps.
       options:
         - Pass
         - Fail
@@ -75,13 +59,29 @@ body:
   - type: textarea
     id: backup_note
     attributes:
-      label: External backup verification note
-      description: State whether deletion was stopped; exclude personal and health records.
+      label: Backup verification note
+      description: State whether you stopped; no personal or health records.
+  - type: dropdown
+    id: resign_result
+    attributes:
+      label: Renew over existing copy with Sideloadly (#11, step 2)
+      description: Use the same Apple ID and bundle ID. Did the synthetic workout remain?
+      options:
+        - Pass
+        - Fail
+        - Unsure / not run
+    validations:
+      required: true
+  - type: textarea
+    id: resign_note
+    attributes:
+      label: Renewal note
+      description: Brief observation; exclude personal and health records.
   - type: dropdown
     id: reinstall_result
     attributes:
-      label: Delete, reinstall, and restore external backup (#11)
-      description: Was the synthetic app data restored? Only run after verifying the external backup file.
+      label: Delete, reinstall, and restore synthetic backup (#11, step 3)
+      description: Disposable synthetic install only; Settings > Backup > Restore from file, after verification.
       options:
         - Pass
         - Fail
@@ -96,8 +96,8 @@ body:
   - type: dropdown
     id: health_signing_result
     attributes:
-      label: Personal team signing and Health access (#11)
-      description: Did signing succeed and was Health access available where the account permits it?
+      label: Mac Personal Team and Health access (#11, step 4)
+      description: Mark Unsure / not run if a Mac is unavailable or using Windows Sideloadly without HealthKit.
       options:
         - Pass
         - Fail
@@ -112,8 +112,8 @@ body:
   - type: dropdown
     id: first_set_result
     attributes:
-      label: One-handed first set with keyboard and timer (#21)
-      description: Could the first working set be logged, and were controls reachable?
+      label: One-handed first set during rest (#21, step 5)
+      description: With numeric keyboard open, was the value retained and intended set marked complete?
       options:
         - Pass
         - Fail

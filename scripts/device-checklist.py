@@ -45,8 +45,8 @@ def checklist(issues: list[dict]) -> list[tuple[int, str, str, int]]:
                 continue
             action, observation, minutes = parsed.groups()
             minutes = int(minutes)
-            if not action or not observation or minutes < 1:
-                raise ValueError(f"issue #{issue.get('number')}: action, observation and positive minutes required")
+            if not action or not observation or minutes < 0:
+                raise ValueError(f"issue #{issue.get('number')}: action, observation and non-negative minutes required")
             if total + minutes > MAX_MINUTES:
                 return rows
             total += minutes

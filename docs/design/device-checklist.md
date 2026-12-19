@@ -14,25 +14,32 @@ gh issue list --state open --json number,title,body --limit 1000 | py -3 scripts
 py -3 scripts/device-checklist.py scripts/fixtures/device-check-issues.json
 ```
 
-The checked-in fixture is synthetic and disposable. Run data-retention steps only with synthetic test data. Before any deletion, create a backup outside the app and verify that the external file exists and is readable. Stop before removal if that check fails. Never use personal or health records for this check. The checklist is a short sampling aid, not a substitute for the full accessibility pass.
+The checked-in fixture is synthetic and disposable. Run retention steps only with synthetic test data. The
+five steps correspond to the form fields. Steps 1–3 are the #11 retention checks; step 4 is a Mac setup
+prerequisite and is excluded from the ten-minute budget; step 5 is the #21 timing check. If step 1 fails,
+stop all later retention steps. Never use personal or health records. See the [install guide](../install-without-mac.md)
+for the Sideloadly, backup, restore and HealthKit constraints.
 
 ## Ready to paste into #11
 
 ```markdown
 ## Device check
-- Action: Re-sign with Sideloadly using the same bundle ID and synthetic test data. | Observe: Confirm the seeded synthetic workout remains. | Minutes: 2
-- Action: Verify an external backup of synthetic test data, then delete and reinstall the app and restore it. | Observe: Confirm the external file exists and is readable before deletion; stop if verification fails; confirm the seeded synthetic workout restores. | Minutes: 3
-- Action: Sign the app with a personal Apple team and open Health access. | Observe: Confirm signing succeeds and Health access is available where the account permits it. | Minutes: 2
+- Action: Open Settings > Backup, save synthetic data to Files outside the app, and verify the backup is readable. | Observe: Confirm the file is outside the app and readable; if not, mark Fail and STOP all further retention steps. | Minutes: 1
+- Action: Renew over the existing copy with Sideloadly using the same Apple ID and bundle ID. | Observe: Confirm the seeded synthetic workout remains after renewal. | Minutes: 2
+- Action: On the disposable synthetic install only, delete and reinstall, then use Settings > Backup > Restore from file with the verified copy. | Observe: Confirm the seeded synthetic workout restores. | Minutes: 3
+- Action: On a Mac, sign with a Personal Team and open Health access. | Observe: Confirm Health access works; if a Mac is unavailable, or Windows Sideloadly lacks HealthKit, mark Unsure / not run. | Minutes: 0
 ```
 
 ## Ready to paste into #21
 
 ```markdown
 ## Device check
-- Action: With a synthetic routine, edit and complete the first set during rest, using one hand while the numeric keyboard is open. | Observe: Record elapsed time, taps, wrong turns, hesitations, whether the value is retained and intended set is completed, and whether controls are reachable. | Minutes: 3
+- Action: During rest, edit and complete the next exercise's first set with one hand while the numeric keyboard is open. | Observe: Record elapsed time, taps, wrong turns and hesitations; confirm the value is retained and the intended set is marked complete. | Minutes: 4
 ```
 
-Together the sample sections total ten minutes. Run the actual fixture through the generator before the issue sections are posted; its issue objects intentionally represent raw API entries with `pull_request: null`.
+Steps 1–3 and 5 total ten minutes; the Mac setup at step 4 is a prerequisite and excluded. Run the
+fixture through the generator before posting issue sections. Its objects represent API issues with
+`pull_request: null`.
 
 ## Reporting additional steps
 
