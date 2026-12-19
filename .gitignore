@@ -30,3 +30,6 @@ __pycache__/
 
 # Agent-local settings (shared agent guidance lives in AGENTS.md, .agents/ and .claude/skills/)
 .claude/settings.local.json
+
+# Local audit prompt
+/AUDIT.md
