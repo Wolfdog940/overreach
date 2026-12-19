@@ -33,9 +33,9 @@ reads the entire history. These are scaling concerns. No device performance regr
    require the original bytes to survive both write paths.
 2. **High · high confidence · addressed in code.** At `SettingsPresentation/BackupModel.swift:120,193`,
    selecting a folder with only routines could start an empty backup instead of offering restoration.
-   The offer now considers all exported categories. The service refuses an empty replacement. An explicit
-   restore from onboarding respects an existing profile. This does not resolve conflicts between two
-   nonempty datasets.
+   The offer covers all exported categories. A populated folder is previewed before activation. A failed
+   restore or a profile-only conflict leaves the new folder inactive. Merging existing records by ID can
+   still replace local values.
 3. **High · high confidence in the path · open.** At `App/Sources/AppContainer.swift:141`, a SwiftData
    startup failure selects `InMemoryStore` without a durable draft store. `WorkoutModel.swift:1540`
    can then report success for a temporary save. Expose degraded storage and prevent a misleading success
@@ -82,14 +82,14 @@ The following fault checks are static reasoning.
 - **Baseline.** Windows checks for repository rules, file budgets and 2,478 translated strings passed.
   [CI run 50469565149](https://github.com/droidsam1/overreach/actions/runs/50469565149) passed Core on
   Linux and macOS, offline CLI, Kit, simulator build and UI steps. No per-method counts were available.
-- **Branch.** Local repository rules, file budgets, 2,480 translations, changed-line length and whitespace
+- **Branch.** Local repository rules, file budgets, 2,483 translations, changed-line length and whitespace
   checks passed. `py -3 scripts/check-local.py` exited 1 because Docker was unavailable. Swift, SwiftLint,
-  Xcode and GitHub CLI were unavailable. The five added tests have not run. Branch CI is pending.
+  Xcode and GitHub CLI were unavailable. The eight added tests have not run. Branch CI is pending.
   No live health services, real devices, scientific validation or branch protection settings were tested.
 
 ## Next actions
 
-1. Run Core, Kit and simulator CI on the proposed head. Require all five new tests to pass.
+1. Run Core, Kit and simulator CI on the proposed head. Require all eight new tests to pass.
 2. Force startup failure and verify temporary saves cannot appear durable. Then relaunch a disk-backed
    test installation and verify a completed workout appears exactly once.
 3. Interrupt restoration after an early write. Verify the UI reports the partial state and retry converges
@@ -105,10 +105,7 @@ The following fault checks are static reasoning.
 | Status | Local only. Direct push was denied (HTTP 403). Publication requires a writable fork or upstream access. |
 | PR link | Pending submission |
 
-Keep commits small and focused so each change can be reviewed independently. Write commit messages,
-this report and the PR title and description in English. Once the scoped work is complete, run the
-local checks, publish the branch and open the PR against the target above. Link this report from the
-PR description and record the PR number and URL here. Report CI results for the latest pushed commit.
+Open the PR in English after local checks. Link this report, record the PR URL here and verify CI on the final head.
 
 ## Changes in review order
 
@@ -121,4 +118,7 @@ The branch starts at `eb9515b9f5a5`. Review the commits below from oldest to new
 | [`da062f52da61`](https://github.com/droidsam1/overreach/commit/da062f52da61f73f9e0b1558ec93c60e3ec45ae3) | docs(audit): record the pull request workflow | Added the target, publication status and review steps. | Checked the branch, commit references and repository rules. |
 | [`c8e0b8b44636`](https://github.com/droidsam1/overreach/commit/c8e0b8b44636077be1d06a238ed78b4f6c226133) | fix(backup): preserve unreadable and newer backups | Finding 1. Persistence now distinguishes absence from read failure. Settings surfaces format errors. Added a write regression test and changelog entry. | Static checks passed. Kit execution pending. |
 | [`361d4729a074`](https://github.com/droidsam1/overreach/commit/361d4729a074888eafa978fe7418e3741488228b) | fix(backup): protect data saved before the first workout | Finding 2. Updated Domain, Persistence, Settings, localization and changelog. Added four tests for personal data and restore behavior. | Static checks passed. Core and Kit execution pending. |
-| This report | docs(audit): report findings and backup verification limits | Recorded scope, risks, test evidence and PR handoff. | Checked references against Git history. |
+| [`d26f102a4ad2`](https://github.com/droidsam1/overreach/commit/d26f102a4ad20e39be5bcf2236a79e78b23173d8) | docs(audit): report findings and backup verification limits | Recorded findings and coverage. | Checked Git history. |
+| [`5aba3b040723`](https://github.com/droidsam1/overreach/commit/5aba3b04072309c8dfae84a317b683dd3715d7cd) | refactor(backup): inspect folders without enabling writes | Added read-only folder preview to Domain, Persistence and test doubles. | Whitespace passed. Kit pending. |
+| [`b10eaa95074e`](https://github.com/droidsam1/overreach/commit/b10eaa95074e808ccdaf3826512b576e79c5c889) | fix(backup): activate selected folders only after recovery succeeds | Addressed review findings on folder selection, conflicts and retry. | Localization and budgets passed. Three more tests pending. |
+| This report | docs(audit): record recovery review changes | Updated evidence and commit list. | Compared with Git. |
