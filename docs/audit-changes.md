@@ -19,9 +19,10 @@ Nine deliverables passed local checks. Seven have partial results, including the
 check, accessibility matrix and coaching benchmark. Nine more had prior implementation on main.
 The remaining 69 rely on device evidence, decisions, dependencies, other PRs or tracking work.
 
-The follow-up protects file confirmation across dialog dismissal and guards manual writes after
-a failed folder restore. The guard lives in the current model. Relaunch and recovery after partial
-writes still need device tests. The new CI workflow is manual. No new outcome recording is enabled.
+The follow-up preserves file confirmation across dialog dismissal and asks again if a folder
+backup changes. The model and shared service protect a failed restore source in memory, including
+automatic writes after workouts and check-ins. Relaunch and partial writes still need device tests.
+The new CI workflow is manual. No new outcome recording is enabled.
 The hook configurations apply in enabled, trusted clients. The Git pre-commit hook is optional.
 
 ## Maintainability
@@ -101,7 +102,7 @@ The following fault checks are static reasoning.
 
 ## Next actions
 
-1. Run Core, Kit and simulator CI, including the original nine regressions, the two additional
+1. Run Core, Kit and simulator CI, including the original nine regressions, the three additional
    restore checks and the frozen backup test. Dispatch the device checks separately.
 2. Force startup failure and verify temporary saves cannot appear durable. Then relaunch a disk-backed
    test installation and verify a completed workout appears exactly once.
@@ -165,4 +166,7 @@ The branch starts at `eb9515b9f5a5`. Review the commits below from oldest to new
 | [`7d2a152b69c5`](https://github.com/droidsam1/overreach/commit/7d2a152b69c570c32a59f803b862b6f312ec2e99) | fix(backup): guard manual and automatic writes after restore conflicts (#11) | Applied the same write guard to both backup paths while a conflicting source is protected. | Kit regression pending. |
 | [`6d946e23088b`](https://github.com/droidsam1/overreach/commit/6d946e23088b92ae0b070c78b315eaa990e00d6e) | fix(hooks): distinguish quoted arguments and shell comments (#773) | Kept comments from hiding following commands and quoted operators from blocking reads. | Six protection tests passed. |
 | [`74ab986ffa65`](https://github.com/droidsam1/overreach/commit/74ab986ffa655794edf1b0702a1a43e660ebf7ef) | docs(backup): match the restore picker label in device checks (#841) | Matched the Settings picker across the device guide, form and sample. | Seven tests passed. |
-| This report | docs(audit): reconcile open issues and record verification by commit | Updated the tracked report and issue register. | Checked against Git and the issue snapshot. |
+| [`ca0b43e5dd20`](https://github.com/droidsam1/overreach/commit/ca0b43e5dd2028bfe1593e6e64b2106121073d7e) | docs(audit): reconcile open issues and record verification by commit | Updated the tracked report and issue register. | Checked against Git and the issue snapshot. |
+| [`2a14fcfba877`](https://github.com/droidsam1/overreach/commit/2a14fcfba877b08f87631d0015386a3fa5a6d619) | fix(backup): protect failed restores across all backup callers (#11) | Protected the active document in Persistence. Covered direct service calls, another folder and retry. | Repository rules passed. Kit pending. |
+| [`4296f5387fc1`](https://github.com/droidsam1/overreach/commit/4296f5387fc1f74598f7f0283bd1ae9954bb34b5) | fix(backup): ask again when a restore source changes (#11) | Compared the offered snapshot with the selected or launch backup before importing. | Budgets passed. Kit pending. |
+| This report | docs(audit): record shared backup guards and changed-source tests | Updated the scope, risks and commit ledger. | Reconciled with Git. |
