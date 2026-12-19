@@ -29,8 +29,8 @@ Open a clone of Overreach in Codex and enter `$ship-next`, or use `/ship-next` i
 [project skill](.agents/skills/ship-next/SKILL.md) ships with the repository. Reserving a task requires GitHub
 CLI authentication and permission to push a branch and open a draft PR on the repository.
 
-For a named task, run `python3 scripts/claim-task.py <issue-url>` from a fresh checkout. The oldest draft
-claim wins. For a read-only queue lookup, use `python3 scripts/claim-task.py --next --dry-run`.
+For a named task, run `python3 scripts/claim-task.py <issue-url>` from a fresh checkout. The oldest open PR
+claiming the task wins. For a read-only queue lookup, use `python3 scripts/claim-task.py --next --dry-run`.
 For two or three independent priorities, follow [ship-next-batch](.agents/skills/ship-next-batch/SKILL.md).
 Each task has its own branch and PR. Fork contributors can use the regular workflow above.
 
