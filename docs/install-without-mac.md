@@ -40,7 +40,7 @@ test, renewing with Sideloadly preserved the previous Overreach history. Open th
 and check that your history is still there.
 
 Deleting Overreach removes its local data. Only test deletion and restore with a disposable synthetic
-install and a verified external backup. After reinstalling, use **Settings → Backup → Restore from file**
+install and a verified external backup. After reinstalling, use **Settings → Backup → Restore backup…**
 and check that the synthetic data returns.
 The [renewal and reinstall check](https://github.com/droidsam1/overreach/issues/11) still needs an
 end-to-end test of deletion, reinstall and restore.

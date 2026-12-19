@@ -29,7 +29,7 @@ for the Sideloadly, backup, restore and HealthKit constraints.
 ## Device check
 - Action: Open Settings > Backup, save synthetic data to Files outside the app, and verify the backup is readable. | Observe: Confirm the file is outside the app and readable; if not, mark Fail and STOP all further retention steps. | Minutes: 1
 - Action: Renew over the existing copy with Sideloadly using the same Apple ID and bundle ID. | Observe: Confirm the seeded synthetic workout remains after renewal. | Minutes: 2
-- Action: On the disposable synthetic install only, delete and reinstall, then use Settings > Backup > Restore from file with the verified copy. | Observe: Confirm the seeded synthetic workout restores. | Minutes: 3
+- Action: On the disposable synthetic install only, delete and reinstall, then use Settings > Backup > Restore backup… with the verified copy. | Observe: Confirm the seeded synthetic workout restores. | Minutes: 3
 - Action: On a Mac, sign with a Personal Team and open Health access. | Observe: Confirm Health access works; if a Mac is unavailable, or Windows Sideloadly lacks HealthKit, mark Unsure / not run. | Minutes: 0
 ```
 

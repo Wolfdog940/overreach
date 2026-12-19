@@ -81,7 +81,7 @@ body:
     id: reinstall_result
     attributes:
       label: Delete, reinstall, and restore synthetic backup (#11, step 3)
-      description: Disposable synthetic install only; Settings > Backup > Restore from file, after verification.
+      description: Disposable synthetic install only; Settings > Backup > Restore backup…, after verification.
       options:
         - Pass
         - Fail
