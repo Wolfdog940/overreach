@@ -177,6 +177,45 @@ struct BackupServiceTests {
 
 @Suite("Folder backup destination")
 struct FolderBackupDestinationTests {
+    @Test func failedRestoreSurvivesRelaunchUntilTheSameFileIsRestored() async throws {
+        let folder = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: folder) }
+        let suite = "restore-tests-\(UUID().uuidString)"
+        let defaults = try #require(UserDefaults(suiteName: suite))
+        defer { defaults.removePersistentDomain(forName: suite) }
+
+        let date = Date(timeIntervalSince1970: 1_790_000_000)
+        let original = BackupDocument(createdAt: date, profile: AthleteProfile(birthYear: 1985))
+        // The confirmation flow re-encodes the source, so its bytes can differ from the file.
+        let confirmed = try BackupCodec.encode(original)
+        let bytes = confirmed + Data("\n".utf8)
+        let destination = FolderBackupDestination(defaultsSuite: suite)
+        try await destination.configure(folder: folder)
+        try await destination.write(bytes, at: date)
+        let store = InMemoryStore(profile: AthleteProfile(birthYear: 1990))
+        let first = makeService(store: store, destination: destination)
+        await #expect(throws: BackupError.profileConflict) { try await first.restore(from: confirmed) }
+
+        let reopened = FolderBackupDestination(defaultsSuite: suite)
+        let second = makeService(store: store, destination: reopened)
+        let later = date.addingTimeInterval(60)
+        #expect(await second.backUpIfConfigured(now: later) == false)
+        await #expect(throws: BackupError.wouldOverwriteWithEmpty) { try await second.backUp(now: later) }
+        #expect(try await reopened.latest() == bytes)
+
+        // A successful import from another file must not unlock this backup.
+        let other = BackupDocument(createdAt: date, profile: AthleteProfile(birthYear: 1990))
+        _ = try await second.restore(from: BackupCodec.encode(other))
+        #expect(await second.backUpIfConfigured(now: later) == false)
+        await store.save(AthleteProfile())
+        _ = try await second.restore(from: confirmed)
+        #expect(await store.profile() == original.profile)
+        let third = makeService(store: store, destination: FolderBackupDestination(defaultsSuite: suite))
+        #expect(await third.backUpIfConfigured(now: later))
+        #expect(try await third.latestBackup()?.createdAt == later)
+    }
+
     @Test func writesLatestAndKeepsALimitedHistory() async throws {
         let folder = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
         try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)

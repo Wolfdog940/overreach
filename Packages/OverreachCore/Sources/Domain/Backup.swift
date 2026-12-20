@@ -138,6 +138,8 @@ public enum BackupError: Error, Equatable, Sendable {
     case wouldOverwriteWithEmpty
     /// A profile-only restore cannot replace a different profile already on the device.
     case profileConflict
+    /// One restore must finish before the next can merge into the same repositories.
+    case restoreInProgress
 }
 
 /// Encoding, decoding and selection rules for backups. Pure, so it is tested on Linux.
@@ -220,6 +222,8 @@ public protocol BackupDestination: Sendable {
 
 /// Backs up and restores everything the user created. Implemented in `Persistence`.
 public protocol BackupService: Sendable {
+    /// Only a manual export is safe when the app could not open its persistent store.
+    var isExportOnly: Bool { get }
     func isConfigured() async -> Bool
     func folderName() async -> String?
     func configure(folder: URL) async throws
@@ -241,6 +245,8 @@ public protocol BackupService: Sendable {
 }
 
 extension BackupService {
+    public var isExportOnly: Bool { false }
+
     /// Services without folder browsing must never treat an unknown folder as empty.
     public func previewBackup(in folder: URL) async throws -> BackupDocument? {
         throw BackupError.folderUnavailable

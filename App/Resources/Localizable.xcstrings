@@ -15989,6 +15989,23 @@
         }
       }
     },
+    "Local storage could not open. Changes are temporary. Export them before closing the app.": {
+      "extractionState": "manual",
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No se pudo abrir el almacenamiento local. Los cambios son temporales. Expórtalos antes de cerrar la app."
+          }
+        },
+        "gl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Non se puido abrir o almacenamento local. Os cambios son temporais. Expórtaos antes de pechar a app."
+          }
+        }
+      }
+    },
     "Location unavailable. Check location access in iPhone Settings and try again.": {
       "extractionState": "manual",
       "localizations": {

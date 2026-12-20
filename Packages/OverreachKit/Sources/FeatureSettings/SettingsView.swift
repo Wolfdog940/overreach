@@ -272,6 +272,7 @@ public struct SettingsView<Library: View>: View {
             Button(backupModel.isConfigured ? "Change folder…" : "Choose iCloud Drive folder…", systemImage: "folder") {
                 pick(.backupFolder)
             }
+            .disabled(backupModel.isExportOnly)
             if let last = backupModel.lastBackupText {
                 LabeledContent("Last backup", value: last)
             }
@@ -284,6 +285,7 @@ public struct SettingsView<Library: View>: View {
                 ShareLink(item: exportURL) { Label("Share \(exportURL.lastPathComponent)", systemImage: "doc") }
             }
             Button("Restore backup…", systemImage: "arrow.down.doc") { pick(.backupFile) }
+                .disabled(backupModel.isExportOnly)
             if let message = backupModel.message {
                 Text(message).font(.footnote).foregroundStyle(.secondary)
             }
@@ -294,7 +296,9 @@ public struct SettingsView<Library: View>: View {
         } header: {
             Text("Backup")
         } footer: {
-            Text("Backs up after every session and when you leave the app. Keeps the last 14 days of copies.")
+            if !backupModel.isExportOnly {
+                Text("Backs up after every session and when you leave the app. Keeps the last 14 days of copies.")
+            }
             Text("Backups include imported Garmin activities and daily health metrics when available.")
         }
     }

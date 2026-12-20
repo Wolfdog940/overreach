@@ -58,9 +58,15 @@ public final class BackupModel {
     }
 
     public var lastBackupText: String? { lastBackup.map { Self.dateText($0.createdAt) } }
+    public var isExportOnly: Bool { service.isExportOnly }
 
     /// Automatic backups fail silently, so a missing folder or a folder without a recent copy is pointed out here.
     public var backupWarning: String? {
+        if isExportOnly {
+            return L10n.text(
+                "Local storage could not open. Changes are temporary. Export them before closing the app."
+            )
+        }
         guard isConfigured else {
             guard hasUserData else { return nil }
             return L10n.text(
@@ -78,6 +84,7 @@ public final class BackupModel {
     /// Opens the folder picker in Settings (e.g. "Restore from a backup" in the first-run setup). After a
     /// reinstall, choosing the folder that holds the backup offers to restore it.
     public func requestFolderChoice() {
+        guard !isExportOnly else { return }
         isRequestingFolderChoice = true
     }
 
@@ -253,12 +260,9 @@ public final class BackupModel {
                 offer(backup)
                 return
             }
+            // The service protects the source across retries, including a retry through the file picker.
+            candidateFolder = nil
             await restore(try BackupCodec.encode(backup), thenConfigure: folder)
-            // After a failed import, keep a matching source protected. An unrelated active backup
-            // can still run, even if the user never retries the selected folder.
-            if candidateFolder != nil, try await service.latestBackup() != backup {
-                candidateFolder = nil
-            }
         } catch {
             candidateFolder = nil
             message = L10n.text("Restore failed.")
@@ -288,7 +292,6 @@ public final class BackupModel {
             if let folder {
                 do {
                     try await service.configure(folder: folder)
-                    candidateFolder = nil
                     await load()
                 } catch {
                     message = L10n.text("Backup restored. Choose a folder to enable automatic backups.")

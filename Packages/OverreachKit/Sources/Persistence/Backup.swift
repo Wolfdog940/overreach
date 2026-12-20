@@ -1,3 +1,4 @@
+import CryptoKit
 import Domain
 import Foundation
 
@@ -16,8 +17,8 @@ public actor RepositoryBackupService: BackupService {
     private let destination: any BackupDestination
     private let appVersion: String?
     // Workout and check-in saves bypass the Settings model and share this service.
-    private var protectedSource: BackupDocument?
-    private var restoresInFlight = 0
+    private var restoreProtection: RestoreProtection
+    private var isRestoring = false
     private var restoreGeneration = 0
 
     /// Wide enough to cover every check-in ever stored.
@@ -41,6 +42,7 @@ public actor RepositoryBackupService: BackupService {
         self.progression = progression
         self.routines = routines
         self.destination = destination
+        self.restoreProtection = (destination as? FolderBackupDestination)?.restoreProtection ?? RestoreProtection()
         self.appVersion = appVersion
         self.garmin = garmin
     }
@@ -58,12 +60,13 @@ public actor RepositoryBackupService: BackupService {
     }
 
     public func backUp(now: Date) async throws -> BackupSummary {
-        guard restoresInFlight == 0 else { throw BackupError.wouldOverwriteWithEmpty }
+        guard !isRestoring else { throw BackupError.wouldOverwriteWithEmpty }
         let generation = restoreGeneration
         guard await destination.isConfigured() else { throw BackupError.notConfigured }
         let document = try await makeDocument(now: now)
-        if let existing = try await latestBackup() {
-            guard existing != protectedSource else { throw BackupError.wouldOverwriteWithEmpty }
+        if let bytes = try await destination.latest() {
+            guard !restoreProtection.contains(bytes) else { throw BackupError.wouldOverwriteWithEmpty }
+            let existing = try BackupCodec.decode(bytes)
             let missingSessions = document.sessions.isEmpty && !existing.sessions.isEmpty
             let missingGarmin = document.garmin == nil && existing.summary.hasGarminData
             if missingSessions || missingGarmin || (existing.hasUserData && !document.hasUserData) {
@@ -97,20 +100,19 @@ public actor RepositoryBackupService: BackupService {
     }
 
     public func restore(from data: Data) async throws -> BackupSummary {
+        guard !isRestoring else { throw BackupError.restoreInProgress }
         let document = try BackupCodec.decode(data)
-        restoresInFlight += 1
+        isRestoring = true
         restoreGeneration += 1
-        defer { restoresInFlight -= 1 }
-        do {
-            try await merge(document)
-        } catch {
-            // A failed import from another folder must not pause the active destination.
-            if let active = try? await latestBackup(), active == document {
-                protectedSource = active
-            }
-            throw error
-        }
-        if protectedSource == document { protectedSource = nil }
+        defer { isRestoring = false }
+
+        // Confirmations can re-encode a document. Protect the actual file before the first repository write.
+        // An unrelated import must not lock or unlock the active folder.
+        let active = try? await destination.latest()
+        let source = active.flatMap { (try? BackupCodec.decode($0)) == document ? $0 : nil }
+        let marker = restoreProtection.begin(source ?? data)
+        try await merge(document)
+        restoreProtection.finish(marker)
         return document.summary
     }
 
@@ -172,11 +174,64 @@ public actor RepositoryBackupService: BackupService {
     }
 }
 
+/// Only fingerprints of unfinished restores are kept alongside the bookmark. Other destinations use memory.
+private struct RestoreProtection: Sendable {
+    private let suite: String?
+    private let key: String?
+    private var memory = Set<Data>()
+
+    init(suite: String? = nil, key: String? = nil) {
+        self.suite = suite
+        self.key = key
+    }
+
+    private var defaults: UserDefaults {
+        suite.flatMap { UserDefaults(suiteName: $0) } ?? .standard
+    }
+
+    private var markers: Set<Data> {
+        get {
+            guard let key else { return memory }
+            return Set(defaults.array(forKey: key) as? [Data] ?? [])
+        }
+        set {
+            guard let key else {
+                memory = newValue
+                return
+            }
+            if newValue.isEmpty {
+                defaults.removeObject(forKey: key)
+            } else {
+                defaults.set(Array(newValue), forKey: key)
+            }
+        }
+    }
+
+    func contains(_ bytes: Data) -> Bool {
+        let pending = markers
+        return !pending.isEmpty && pending.contains(Data(SHA256.hash(data: bytes)))
+    }
+
+    mutating func begin(_ bytes: Data) -> Data {
+        let marker = Data(SHA256.hash(data: bytes))
+        markers.insert(marker)
+        return marker
+    }
+
+    mutating func finish(_ marker: Data) {
+        markers.remove(marker)
+    }
+}
+
 // MARK: - Folder destination
 
 /// Writes backups into a folder the user picked (an iCloud Drive folder in the prototype), remembered with a
 /// bookmark so it survives app restarts. Keeps `Overreach-backup.json` plus dated copies of the last days.
 public actor FolderBackupDestination: BackupDestination {
+    fileprivate nonisolated var restoreProtection: RestoreProtection {
+        RestoreProtection(suite: defaultsSuite, key: bookmarkKey + ".unfinishedRestores")
+    }
+
     private let defaultsSuite: String?
     private let bookmarkKey: String
     private let datedCopiesToKeep: Int

@@ -47,6 +47,31 @@ private func service(_ store: InMemoryStore, _ destination: MemoryDestination) -
 @MainActor
 @Suite("BackupModel")
 struct BackupModelTests {
+    @Test func temporaryStorageAllowsOnlyExplicitExport() async throws {
+        let destination = MemoryDestination()
+        let date = Date(timeIntervalSince1970: 1_790_000_000)
+        let original = BackupDocument(createdAt: date, routines: [Routine(name: "Saved", kind: .mobility)])
+        let bytes = try BackupCodec.encode(original)
+        await destination.write(bytes, at: date)
+        let store = InMemoryStore()
+        let session = StrengthSession(name: "Temporary session", startedAt: date)
+        await store.save(session)
+        let backup = UnavailableStorageBackupService(exportService: service(store, destination))
+        let model = BackupModel(service: backup)
+
+        await model.load()
+        #expect(model.isExportOnly)
+        #expect(model.backupWarning?.contains("temporary") == true)
+        #expect(!model.isConfigured)
+        #expect(await backup.backUpIfConfigured(now: date) == false)
+        await #expect(throws: BackupError.folderUnavailable) { try await backup.backUp(now: date) }
+        await #expect(throws: BackupError.folderUnavailable) { try await backup.restore(from: bytes) }
+        #expect(await store.allRoutines().isEmpty)
+        #expect(await destination.latest() == bytes)
+        let exported = try await backup.exportData(now: date)
+        #expect(try BackupCodec.decode(exported).sessions == [session])
+    }
+
     @Test(arguments: [false, true])
     func changedSourceRequiresNewConfirmation(atLaunch: Bool) async throws {
         let destination = MemoryDestination()
@@ -276,10 +301,18 @@ struct BackupModelTests {
         #expect(await backupService.backUpIfConfigured(now: .now) == false)
         #expect(await destination.isConfigured() == alreadyActive)
         #expect(await destination.latest() == bytes)
-        await model.chooseFolder(folder)
-        await model.acceptRestoreOffer()
+        if alreadyActive {
+            model.prepareRestore(fileData: bytes)
+            await model.confirmRestore()
+        } else {
+            await model.chooseFolder(folder)
+            await model.acceptRestoreOffer()
+        }
         #expect(await routines.allRoutines() == [routine])
         #expect(await destination.isConfigured())
+        await model.backUpNow()
+        #expect(model.lastBackup != nil)
+        #expect(model.message == nil)
         #expect(await backupService.backUpIfConfigured(now: .now))
     }
 }
