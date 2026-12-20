@@ -1,5 +1,23 @@
 # Overreach audit
 
+## Latest changes · 20 December 2026
+
+**#11 · Backup recovery** · Local branch `fix/code-audit` · No push or merge.
+
+- A failed restore now protects the same file across restarts. A successful retry through the file picker
+  also re-enables manual backups. Only the file fingerprint is saved with the folder bookmark.
+- If SwiftData cannot open, Settings warns that changes are temporary. Users can export them manually.
+  The app leaves the backup folder untouched and disables restore.
+- Added tests for reopening the folder, retrying a restore and exporting from temporary storage.
+  A restore can still stop partway through. Verify recovery after a real app restart on iPhone.
+
+**Checks** · 37 tooling tests passed. Repository rules, 2,484 translations, line lengths and Swift syntax
+checks passed. File sizes passed against the branch before this fix. The comparison with `origin/main`
+flags older budgets for GarminService, HistoryModel and TodayModel. Swift tests and the simulator could
+not run on this Windows machine without Docker or Xcode.
+
+## Original audit · 19 December 2026
+
 Reviewed workout saving, daily recommendations, backup recovery, code organization and end-to-end
 test coverage. Checked **94 open issues** against [main at 4fa829a](https://github.com/droidsam1/overreach/tree/4fa829a2981c7f258f72c81cebf4167e72fc2df6).
 
@@ -15,10 +33,7 @@ test coverage. Checked **94 open issues** against [main at 4fa829a](https://gith
 **Verification** — 45 focused Python tests and 37 agent-tool tests passed. Repository, localization and
 file-size checks passed. Docker and Xcode were unavailable, so Swift and iPhone flows remain unverified.
 
-**Risks** — Restore can stop partway through. Conflict protection is in memory. Confirm behavior after
-relaunch, including when the app falls back to temporary storage.
-
-**PR** — Local branch `fix/code-audit`. GitHub denied the push (HTTP 403). No issues were closed.
+**PR** — GitHub denied the original push (HTTP 403). No issues were closed.
 
 <details>
 <summary>All 94 issues · 9 implemented locally, 7 partial, 9 already on main, 69 pending</summary>
@@ -85,6 +100,8 @@ relaunch, including when the app falls back to temporary storage.
 | [`4296f538`](https://github.com/droidsam1/overreach/commit/4296f5387fc1f74598f7f0283bd1ae9954bb34b5) | fix(backup): ask again when a restore source changes (#11) |
 | [`d0ba18dd`](https://github.com/droidsam1/overreach/commit/d0ba18dda79d6b41eb5b503144dc117582d2bfe9) | docs(audit): record shared backup guards and changed-source tests |
 | [`1de039cc`](https://github.com/droidsam1/overreach/commit/1de039cc2d251a164881ae428eb02942c3e4fa97) | chore(audit): sync product validation priorities and refresh the issue register |
-| This report | docs(audit): summarize coverage, fixes and open checks |
+| [`c39742ee`](https://github.com/droidsam1/overreach/commit/c39742eecfe74d57019076accf303d18f8ced73f) | docs(audit): summarize coverage, fixes and open checks |
+| [`cb5f6ab1`](https://github.com/droidsam1/overreach/commit/cb5f6ab13c26acc581e99962dc51b634c1937943) | fix(backup): protect failed restores across restarts and temporary storage (#11) |
+| This report | docs(audit): record backup recovery changes and verification limits |
 
 </details>
