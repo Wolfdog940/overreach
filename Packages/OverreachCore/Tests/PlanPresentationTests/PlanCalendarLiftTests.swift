@@ -75,6 +75,8 @@ struct PlanCalendarLiftTests {
                               routines: store, clock: { now }, calendar: calendar)
         await model.load()
         #expect(model.calendarWeekDays(inWeekStarting: start).first { $0.id == old }?.state == .strengthDone)
+        let detail = model.weekDayDetails(inWeekStarting: start).first { $0.id == old }
+        #expect(detail?.activities.first?.state == "Completed")
     }
 
     @Test func optionalLiftsFollowTheirOwnBlock() async throws {

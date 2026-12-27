@@ -341,4 +341,15 @@ struct TodayWeekProgressTests {
         let week = try #require(loaded.yourWeek)
         #expect(week.days[0].state == .plannedOptionalStrength)
     }
+
+    @Test func repeatedRoutineSessionsRemainVisible() async throws {
+        let routine = Routine(name: "Upper")
+        let first = finished(routine, on: 16)
+        let second = StrengthSession(name: routine.name, startedAt: first.startedAt.addingTimeInterval(4 * 3_600),
+                                     endedAt: first.startedAt.addingTimeInterval(5 * 3_600), routineID: routine.id)
+        let loaded = try await model(strength: [PlannedStrength(day: day(16), routineID: routine.id)],
+                                     routines: [routine], sessions: [first, second])
+        let cell = try #require(loaded.yourWeek).days[0]
+        #expect(cell.detail.activities.count == 2)
+    }
 }
