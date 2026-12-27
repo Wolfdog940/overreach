@@ -3,6 +3,7 @@ import Domain
 import Foundation
 import Observation
 import PresentationKit
+import TrainingServices
 
 /// One cell of the month grid: a day of the shown month, or a blank before the 1st or after the last day.
 public struct CalendarDayCell: Identifiable, Hashable, Sendable {
@@ -13,6 +14,7 @@ public struct CalendarDayCell: Identifiable, Hashable, Sendable {
     public let number: String
     public let strengthSessions: Int
     public let runs: Int
+    public let recordedSports: [RecordedSport]
     /// Steps against the average day of the shown month, from 0 to 1. `nil` without step data: no ring.
     public let stepsFraction: Double?
     public let isToday: Bool
@@ -26,6 +28,8 @@ public struct CalendarDayCell: Identifiable, Hashable, Sendable {
     public var isBlank: Bool { day == nil }
     public var hasStrength: Bool { strengthSessions > 0 }
     public var hasRun: Bool { runs > 0 }
+    public var cardioSports: [RecordedSport] { recordedSports.filter { $0 == .cycling || $0 == .swimming } }
+    public var hasCardio: Bool { !cardioSports.isEmpty }
 }
 
 /// A weekday heading of the grid ("M", "T", …), Monday first.
@@ -50,19 +54,21 @@ public struct CalendarDayDetail: Hashable, Sendable {
     public let sessions: [SessionSummary]
     public let recordings: [HistoryStrengthActivity]
     public let runs: [HistoryRunActivity]
+    public let cardio: [CardioActivitySummary]
     /// "8,412 steps"; `nil` without step data.
     public let steps: String?
     public let isRest: Bool
 
-    public var isEmpty: Bool { sessions.isEmpty && recordings.isEmpty && runs.isEmpty && steps == nil }
+    public var isEmpty: Bool {
+        sessions.isEmpty && recordings.isEmpty && runs.isEmpty && cardio.isEmpty && steps == nil
+    }
     public var emptyText: String {
         isRest ? L10n.text("Rest day. Recovery is training too.") : L10n.text("Nothing recorded on this day.")
     }
 }
 
-/// The month calendar of History: strength days, runs and steps per day (ADR-0014). Sessions come from the
-/// workout repository, steps and runs from available sources. A failing source leaves the
-/// successful reads visible.
+/// The month calendar of History: recorded training and steps per day (ADR-0014).
+/// A failing source leaves the successful reads visible.
 @MainActor
 @Observable
 public final class HistoryCalendarModel {
@@ -82,6 +88,7 @@ public final class HistoryCalendarModel {
         strengthMatches.unmatched.filter { isInMonth($0.startedAt) }
     }
 
+    private var cardioByDay: [CalendarDay: [CardioActivitySummary]] = [:]
     private var runRecords: [RunDeduplication.CombinedRun] = []
     private var runOriginals: [RunActivity] = []
     private var loadedRunInterval: DateInterval?
@@ -165,21 +172,30 @@ public final class HistoryCalendarModel {
         let trailing = (7 - (leading + days.count) % 7) % 7
         let average = averageSteps
         let today = today
-        let sessionsByDay = Dictionary(grouping: sessions) { CalendarDay($0.startedAt, calendar: calendar) }
-        let recordingsByDay = Dictionary(grouping: monthRecordings) { CalendarDay($0.startedAt, calendar: calendar) }
-        let runsByDay = Dictionary(grouping: runs) { CalendarDay($0.startedAt, calendar: calendar) }
+        let recordedByDay = recordedDaysByDay
 
         let blanks = { (prefix: String, count: Int) in
             (0..<count).map { index in
                 CalendarDayCell(
-                    id: "\(prefix)-\(index)", day: nil, number: "", strengthSessions: 0, runs: 0, stepsFraction: nil,
+                    id: "\(prefix)-\(index)", day: nil, number: "", strengthSessions: 0, runs: 0,
+                    recordedSports: [],
+                    stepsFraction: nil,
                     isToday: false, isFuture: false, isSelected: false, isRest: false, accessibilityLabel: ""
                 )
             }
         }
         let dayCells = days.map { day in
-            let strength = (sessionsByDay[day]?.count ?? 0) + (recordingsByDay[day]?.count ?? 0)
-            let runCount = runsByDay[day]?.count ?? 0
+            let facts = recordedByDay[day] ?? RecordedDay(day: day, sessions: [])
+            let presentation = RecordedDayPresentation(
+                sports: facts.recordedSports, cardioActivities: cardioByDay[day] ?? []
+            )
+            let strength = facts.sessions.filter {
+                switch $0 {
+                case .strengthSession, .strengthRecording: true
+                case .run, .cardio: false
+                }
+            }.count
+            let runCount = facts.sessions.filter { if case .run = $0 { true } else { false } }.count
             let daySteps = steps[day]
             return CalendarDayCell(
                 id: day.description,
@@ -187,23 +203,30 @@ public final class HistoryCalendarModel {
                 number: String(day.day),
                 strengthSessions: strength,
                 runs: runCount,
+                recordedSports: presentation.sports,
                 stepsFraction: daySteps.map { Self.fraction(steps: $0, average: average) },
                 isToday: day == today,
                 isFuture: day > today,
                 isSelected: day == selectedDay,
                 isRest: restDays.contains(day),
                 accessibilityLabel: accessibilityLabel(
-                    day: day, strength: strength, runs: runCount, steps: daySteps, rest: restDays.contains(day)
+                    day: day, presentation: presentation, strength: strength, runs: runCount,
+                    steps: daySteps, rest: restDays.contains(day)
                 )
             )
         }
         return blanks("leading", leading) + dayCells + blanks("trailing", trailing)
     }
 
+    public var cardioSports: Set<RecordedSport> {
+        Set(cardioByDay.values.flatMap { $0.map(\.kind.recordedSport) })
+    }
+
     /// The most recent recorded days first. Keep the selected day visible even when it has no activity.
     public var agendaDays: [CalendarDayCell] {
         cells.reversed().filter { cell in
-            cell.isSelected || cell.hasStrength || cell.hasRun || cell.stepsFraction != nil || cell.isRest
+            cell.isSelected || cell.hasStrength || cell.hasRun || cell.hasCardio
+                || cell.stepsFraction != nil || cell.isRest
         }
     }
 
@@ -241,7 +264,7 @@ public final class HistoryCalendarModel {
         if activityFailed, steps.isEmpty {
             return L10n.text("Could not read some activity data. Your sessions are still shown.")
         }
-        guard steps.isEmpty, runs.isEmpty, runWarning == nil, !isLoading else { return nil }
+        guard steps.isEmpty, runs.isEmpty, cardioByDay.isEmpty, runWarning == nil, !isLoading else { return nil }
         return L10n.text("Connect Apple Health or Garmin from Today to see runs and steps.")
     }
 
@@ -249,7 +272,7 @@ public final class HistoryCalendarModel {
         sessionsFailed ? L10n.text("Could not load your sessions for this month.") : nil
     }
 
-    /// The selected day's sessions, runs and steps.
+    /// The selected day's recorded training and steps.
     public var selectedDetail: CalendarDayDetail? {
         guard let day = selectedDay else { return nil }
         let style = Date.FormatStyle(locale: format.locale, calendar: calendar, timeZone: calendar.timeZone)
@@ -273,6 +296,7 @@ public final class HistoryCalendarModel {
             runs: runRecords
                 .filter { CalendarDay($0.activity.startedAt, calendar: calendar) == day }
                 .map { HistoryRunActivity($0, format: format) },
+            cardio: cardioByDay[day] ?? [],
             steps: steps[day].map { L10n.format("{1} steps", format.number(Double($0), maxFractionDigits: 0)) },
             isRest: restDays.contains(day)
         )
@@ -345,6 +369,8 @@ public final class HistoryCalendarModel {
         let runStart = requested.adding(days: -1, calendar: calendar).startDate(in: calendar)
         let runEnd = next.adding(days: 1, calendar: calendar).startDate(in: calendar)
         async let loadedRuns = HistoryRunReadings.load(sources: runSources, from: runStart, to: runEnd)
+        let now = clock()
+        async let loadedCardio = SourceReader(sources: runSources).readCardioActivities(from: start, to: end)
 
         let loadedSessions: [StrengthSession]?
         do {
@@ -365,17 +391,20 @@ public final class HistoryCalendarModel {
                 failed = true
             }
         }
-        let runResults = await loadedRuns
+        let (runResults, cardioReading) = await (loadedRuns, loadedCardio)
         guard activeLoad == loadID else { return }
         sessions = loadedSessions ?? []
         sessionsFailed = loadedSessions == nil
         steps = loadedSteps
+        cardioByDay = Dictionary(grouping: cardioReading.value.filter { $0.startedAt < end && $0.startedAt <= now }
+            .sorted { $0.startedAt > $1.startedAt }.map { CardioActivitySummary($0, format: format) }
+        ) { CalendarDay($0.startedAt, calendar: calendar) }
         runOriginals = runResults.runs
         loadedRunInterval = DateInterval(start: start, end: end)
         resolveRuns()
         didReadRuns = runResults.didRead
         runWarning = runResults.warning(excluding: [.appleHealth])
-        activityFailed = failed || runResults.failedSources.contains(.appleHealth)
+        activityFailed = failed || cardioReading.failed || runResults.failedSources.contains(.appleHealth)
     }
 
     // MARK: Helpers
@@ -383,6 +412,16 @@ public final class HistoryCalendarModel {
     private var daysOfMonth: [CalendarDay] {
         let count = calendar.range(of: .day, in: .month, for: month.startDate(in: calendar))?.count ?? 30
         return (1...count).map { CalendarDay(year: month.year, month: month.month, day: $0) }
+    }
+
+    /// One stable fact per activity. Repeated same sport activities remain separate identities while markers dedupe.
+    private var recordedDaysByDay: [CalendarDay: RecordedDay] {
+        HistoryCalendarRecordedDays.make(
+            .init(
+                sessions: sessions, recordings: monthRecordings, runs: runs,
+                cardio: cardioByDay.values.flatMap { $0 }, month: month, calendar: calendar, through: clock()
+            )
+        )
     }
 
     static func firstDay(of day: CalendarDay) -> CalendarDay {
@@ -425,22 +464,23 @@ public final class HistoryCalendarModel {
             .map { HistoryRunReview($0, format: format) }
     }
 
-    private func accessibilityLabel(day: CalendarDay, strength: Int, runs: Int, steps: Int?, rest: Bool) -> String {
+    private func accessibilityLabel(
+        day: CalendarDay, presentation: RecordedDayPresentation, strength: Int, runs: Int, steps: Int?, rest: Bool
+    ) -> String {
         let style = Date.FormatStyle(locale: format.locale, calendar: calendar, timeZone: calendar.timeZone)
         var parts = [day.startDate(in: calendar).formatted(style.weekday(.wide).day().month(.wide))]
-        if strength > 0 { parts.append(L10n.format("Strength: {1}", strength)) }
-        if runs > 0 { parts.append(L10n.format("Runs: {1}", runs)) }
+        if presentation.sports.contains(.strength) { parts.append(L10n.format("Strength: {1}", strength)) }
+        if presentation.sports.contains(.running) { parts.append(L10n.format("Runs: {1}", runs)) }
+        let cardio = Dictionary(grouping: presentation.cardioActivities, by: \.kind.recordedSport)
+        if presentation.sports.contains(.cycling), let rides = cardio[.cycling] {
+            parts.append(L10n.format("Cycling: {1}", rides.count))
+        }
+        if presentation.sports.contains(.swimming), let swims = cardio[.swimming] {
+            parts.append(L10n.format("Swimming: {1}", swims.count))
+        }
         if let steps { parts.append(L10n.format("{1} steps", format.number(Double(steps), maxFractionDigits: 0))) }
         if rest { parts.append(L10n.text("Rest day")) }
         return parts.joined(separator: ". ")
-    }
-}
-
-extension CalendarDay {
-    /// The same day `months` months later (or earlier), for first days of a month.
-    func adding(months: Int, calendar: Calendar) -> CalendarDay {
-        let start = startDate(in: calendar)
-        return CalendarDay(calendar.date(byAdding: .month, value: months, to: start) ?? start, calendar: calendar)
     }
 }
 

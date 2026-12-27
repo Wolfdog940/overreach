@@ -3,6 +3,23 @@
 Judgment rules for writing and reviewing Overreach code. A reviewer applies the sections that match the files in
 the diff. Rules a tool can decide are listed at the end and are not repeated here.
 
+## Task intent and surface coverage
+
+- Start from the user's original outcome, not only the issue's implementation wording. Record the outcome and
+  acceptance criteria before changing code. When the original context is missing, use linked reports and issues,
+  and call out assumptions in the PR.
+- Search the repository for the concept and trace each affected consumer end to end. Name the screens, shared
+  services, imports, exports and stored data that consume or show it, as applicable. Identify shared owners,
+  intentional differences and explicit deferrals; do not infer that a screen is unaffected just because its code
+  is outside the first search result.
+- Map every affected surface to evidence in the PR: a test, a check, a documented manual observation, or a clear
+  reason it is deferred. Keep unrelated surfaces lightweight. See the [ship-next](.agents/skills/ship-next/SKILL.md)
+  and [review](.agents/skills/review/SKILL.md) workflows for the author and reviewer steps.
+- Reviewers independently derive the affected surface list from the original outcome, linked reports and code
+  search, then compare it with the author's map and evidence. A list-only implementation is not proof of parity:
+  for example, #861's Garmin activity work could look complete in History while calendar and Today consumers were
+  still missing; coaching effects were explicitly deferred to #862.
+
 ## Swift and concurrency
 
 - Swift 6 with strict concurrency. Domain types are `Sendable` value types; repositories are actors or `Sendable`
@@ -23,12 +40,19 @@ the diff. Rules a tool can decide are listed at the end and are not repeated her
 - Presentation tests are the feature's contract: a redesign is safe when they pass.
 - Interface changes follow the [iPhone UX guide](docs/design/iphone-ux.md): action hierarchy, progressive
   disclosure, before/after usability checks.
+- If a change would grow a [budgeted Swift file](scripts/file-size-budget.json), put the new behavior
+  in a separate type or file.
 
 ## Data
 
 - Daily data is keyed by `CalendarDay` (year/month/day in the user's calendar), never by a raw `Date`.
 - Store SI units (kg, meters, seconds, ms for HRV); convert only for display.
 - Every metric is optional. Missing data degrades gracefully: no crash, no blocked screen.
+
+When sources overlap, document which observation wins and how duplicates are identified. Test a repeated
+sync, a missing source and the same activity arriving from two sources. Keep credentials out of logs,
+backups and AI exports. Follow the [Garmin integration guide](docs/design/garmin-integration.md) for
+request limits and retries.
 
 ## Recommendations (ADR-0012)
 
@@ -42,11 +66,15 @@ the diff. Rules a tool can decide are listed at the end and are not repeated her
   `check-repo.py` fails on a key with no entry.
 - Health-facing advice ships with the evidence disclaimer and after an adversarial evidence review
   ([ADR-0052](docs/adr/0052-evidence-review-instead-of-clinical-sign-off.md)); no human sign-off gate.
+- For a changed decision, test a realistic scenario on each side of the boundary. Check the recommendation
+  and its reasons, including what happens when an input is missing.
 
 ## Stored data (ADR-0018)
 
 - A new field in a persisted type is optional or decoded with a default.
 - A change to existing stored data bumps the backup format and adds a migration step in `BackupCodec.migrate`.
+- Test restoring an older backup through the repository and verify the restored values. Keep the frozen v1
+  fixture unchanged. Add a separate fixture when the affected data first appeared in a later version.
 
 ## AI Exchange (ADR-0017)
 
@@ -66,7 +94,8 @@ the diff. Rules a tool can decide are listed at the end and are not repeated her
   translations. Models use `L10n.text` or `L10n.format("Step {1} of {2}", …)`.
 - Review ambiguous labels in their screen context. Use distinct keys when identical English labels have
   different meanings.
-- Code, comments and docs are in English. Spanish and Galician appear only in translations and quoted examples.
+- Write code, comments and project documentation in English. Localized user guides such as the
+  [Spanish tester guide](docs/beta-guide.es.md), translations and quoted examples can use other languages.
 
 ## Tests
 

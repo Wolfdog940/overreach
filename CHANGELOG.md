@@ -7,6 +7,13 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 ## [Unreleased]
 
 ### Added
+- The week strip shows the run on days that also have a lift (a small badge: done, planned, optional or missed) and has a one-line legend. Plan shows recorded cycling and
+  swimming on their days, as Today does.
+- Next-set suggestions are recorded with each workout on the iPhone and in backups: what was shown or applied
+  automatically and what you did with it. Settings can turn recording off, and can start each new workout with
+  automatic adjustment, which stays off until you choose it. Backups made now need this version or later (#844).
+- The athlete analysis says how many sessions of each exercise are left out of its progression exposures, and why, so
+  a lift done only on reduced days does not read as missing data (#940).
 - Compatible MCP clients can query a selected Assistant export and preview plans through the offline CLI (#479).
 - Plan offers an editable, dated strength-maintenance dose for running priorities or busy periods, with a before/after
   preview and review context. It preserves recovery and symptom limits and leaves the base routine unchanged (#581).
@@ -67,6 +74,17 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 - A fresh install offers to restore backups made before the first workout and protects them from empty writes.
 - A failed restore keeps the source backup protected across restarts. If local storage cannot open, Settings
   warns that changes are temporary and keeps manual export available without writing to the backup folder.
+- A strength workout recorded by a watch on a day with no planned lift no longer reads as unlogged rest, and the
+  Today and Plan week strips and the hybrid calendar show it alike, together with any recorded run (#951).
+- Workout labels its strength count as calendar-week progress, while Plan and Recovery & Progress name block weeks
+  with their date intervals. Accumulated counts state the latest block week reached, cap adherence per week and keep
+  extra sessions visible; a failed history read stays unavailable (#906, #907).
+- Today keeps a recorded run and its completed totals visible while ambiguous plan links await review. Safety and
+  active-workout actions keep priority, and reviewing the run exposes each possible plan link (#905).
+- Train's plan follow-up reads illness answers from the same snapshot as today's readiness, so a second read
+  that fails can no longer drop an illness rest proposal (#890).
+- Today and Plan recognize matching runs and routine-based lifts completed up to two days early. Moving a run
+  onto its recording date also resolves nearby alternatives (#901).
 - Today and Plan recognize a compatible easy run on a nearby date, including optional runs done a day early (#629).
 - Train previews the actual weekly target and muscle work before reducing strength sessions, labels lost sets
   explicitly and reports unknown inputs instead of promising equal gains. Routines stay unchanged (#579).
@@ -83,7 +101,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
   now say whether you ran it all without walking, and that answer counts for a continuous running goal.
 - Assisted exercises: a deload week or a plan week's `rpeOffset` no longer changes the assistance, which could make a
   lighter week harder, and the effort cap after a run no longer suggests less assistance than last time.
-- Today stops recommending another undated strength session once the block's weekly target is complete.
+- Today stops recommending another undated lift once the calendar week or block week reaches its strength target.
+  A lift explicitly scheduled for today still has its start button.
   Dated sessions still appear, including optional runs.
 - Today, Plan and the hybrid calendar show the same pending strength routine and its block week. Dated runs
   retain their dates and optional labels, and a confirmed strength day appears on its calendar date (#555).
@@ -194,6 +213,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
   for exercises without matching artwork. Custom exercises can use any bundled illustration, with suggestions
   based on their names and aliases.
 - Backups include imported Garmin activities and daily metrics for offline restore (#324).
+- Garmin cycling, indoor rides and swims appear in History and in the weekly activity totals in Trends (#860).
+- The History calendar and Today also show Garmin rides and swims, with the same sport icons as the History list (#863).
 - Ask AI lets you select health metric groups and preview and confirm the report before sharing (#324).
 - AI context exports include usual sleep and training times, timing variations and evidence-linked observations
   when health data sharing is enabled (#348).

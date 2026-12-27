@@ -65,7 +65,9 @@ let package = Package(
         // Generic components that take display values: no domain types (ADR-0014).
         .target(name: "DesignSystem"),
         // The only place domain states become DesignSystem display values, so screens cannot map them differently.
-        .target(name: "DomainDisplay", dependencies: [.product(name: "Domain", package: core), "DesignSystem"]),
+        .target(name: "DomainDisplay", dependencies: [
+            .product(name: "Domain", package: core), .product(name: "PresentationKit", package: core), "DesignSystem",
+        ]),
 
         // MARK: Features (UI only; logic comes from the presentation modules)
         .target(name: "FeatureToday", dependencies: uiDependencies + [
@@ -97,13 +99,14 @@ let package = Package(
         ]),
 
         // MARK: Tests
+        .testTarget(name: "AIKitTests", dependencies: ["AIKit", .product(name: "Domain", package: core)]),
         .testTarget(name: "DesignSystemTests", dependencies: ["DesignSystem"]),
         .testTarget(name: "DomainDisplayTests", dependencies: [
             "DomainDisplay", "DesignSystem", .product(name: "Domain", package: core),
         ]),
         .testTarget(name: "PersistenceTests", dependencies: [
             "Persistence", .product(name: "Domain", package: core), .product(name: "Fixtures", package: core),
-        ]),
+        ], resources: [.copy("Fixtures")]),
         // Backup model against the real backup service (Persistence); the rest of Settings is tested in Core.
         .testTarget(name: "SettingsIntegrationTests", dependencies: [
             "Persistence", .product(name: "Domain", package: core),

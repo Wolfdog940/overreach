@@ -43,7 +43,7 @@ Packages/
     Persistence           SwiftData repositories, device-local drafts and portable backups (ADR-0004/0018)
     HealthKitSource       Apple Health reader/writer
     GarminSource          Garmin Connect Personal API client (optional, isolated; ADR-0022)
-    AIKit                 LLMProvider protocol + adapters
+    AIKit                 Model server adapters for the Domain LLMProvider protocol
     LocalAlerts           Local notifications (rest timer, Garmin key expiry reminder)
     DesignSystem          Colors, spacing, reusable components and charts. No domain types.
     DomainDisplay         The only place domain states become DesignSystem values (for example `WeekDayKind`).
@@ -130,7 +130,7 @@ CI also runs the Apple packages and the simulator build; read its failures with 
 raw logs.
 
 ```bash
-python3 scripts/check-local.py [--base origin/<branch>] [--fix-eol] [--clean-core]   # local check
+python3 scripts/check-local.py [--base origin/<branch>] [--fix-eol] [--clean-core]   # local check (--fast: line endings, repo rules)
 python3 scripts/ci-failures.py [PR | run id | URL]     # errors of failed CI jobs, by job (default: HEAD's runs)
 python3 scripts/merge-pr.py [PR]                       # wait for checks, squash-merge, delete the PR's branches
 gh workflow run ui-diagnostics.yml --ref <branch> -f ui_test=OverreachUITests/ClassName/testMethod  # targeted UI run
@@ -139,6 +139,7 @@ python3 scripts/claim-task.py --next [--worktree | --dry-run]       # claim the 
 python3 scripts/check-task-claim.py                    # no older PR claims this branch's task
 python3 scripts/check-localization.py [--fix]          # translations; --fix rewrites catalogs in canonical form
 python3 scripts/add-strings.py --template | <file> | --prune   # missing keys as JSON; add es+gl; drop unused
+python3 scripts/device-checklist.py [--issue N]        # ten-minute iPhone check (docs/device-checklist.md)
 python3 scripts/session-usage.py [--days N]            # tokens and estimated cost of each agent session
 swift test --package-path Packages/OverreachCore       # pure-Swift core (macOS and Linux)
 ./scripts/test-core.sh                                 # same in Docker (or scripts/test-core.ps1 on Windows)
@@ -149,6 +150,14 @@ swiftlint && swift format lint --recursive Packages App/Sources
 cp App/Config/Local.xcconfig.example App/Config/Local.xcconfig   # once; set your team + bundle id
 cd App && xcodegen generate && open Overreach.xcodeproj
 ```
+
+## Hook entry points
+
+- Codex PreToolUse: trusted [Codex hooks](.codex/hooks.json) guard supported patch and Bash writes via [the adapter](scripts/hooks/codex-hooks.py).
+- Codex Stop: trusted [Codex hooks](.codex/hooks.json) run [fast local checks](scripts/hooks/check-on-stop.py) before ending a turn.
+- Claude PreToolUse: [project settings](.claude/settings.json) invoke [coaching file protection](scripts/hooks/protect-coaching-files.py) for supported edit and Bash tools.
+- Claude Stop: [project settings](.claude/settings.json) invoke [fast local checks](scripts/hooks/check-on-stop.py) before ending a turn.
+- Git pre-commit: opt in through the [README installation steps](README.md#optional-repository-pre-commit-check) to [check staged files](scripts/hooks/pre-commit).
 
 ## Skills
 

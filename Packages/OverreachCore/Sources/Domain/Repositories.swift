@@ -10,9 +10,15 @@ public protocol WorkoutRepository: Sendable {
     func save(_ sessions: [StrengthSession]) async throws
     func deleteSession(id: UUID) async throws
     func containsSession(id: UUID) async throws -> Bool
+    /// Every session that can be read. A store skips damaged ones, so that a restore can replace them.
+    func readableSessions() async throws -> [StrengthSession]
 }
 
 extension WorkoutRepository {
+    public func readableSessions() async throws -> [StrengthSession] {
+        try await sessions(from: .distantPast, to: .distantFuture)
+    }
+
     public func containsSession(id: UUID) async throws -> Bool {
         try await sessions(from: .distantPast, to: .distantFuture).contains { $0.id == id }
     }
@@ -65,10 +71,12 @@ public protocol MetricsSource: Sendable {
     func requestAccess() async throws
     func dailyMetrics(in range: ClosedRange<CalendarDay>) async throws -> [DailyMetrics]
     func runs(from start: Date, to end: Date) async throws -> [RunActivity]
+    func cardioActivities(from start: Date, to end: Date) async throws -> [CardioActivity]
 }
 
 extension MetricsSource {
     public func requestAccess() async {}
+    public func cardioActivities(from start: Date, to end: Date) async throws -> [CardioActivity] { [] }
 }
 
 /// Strength workouts recorded outside the app, available to match with logged sessions.

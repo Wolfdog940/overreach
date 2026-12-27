@@ -17,38 +17,27 @@ The [Garmin watch app backlog](https://github.com/droidsam1/overreach-monkey-clo
 
 ## Ready to implement
 
-1. [#808](https://github.com/droidsam1/overreach/issues/808) — Extract Today readiness, recovery and movement presentation.
-2. [#809](https://github.com/droidsam1/overreach/issues/809) — Extract Today rotation and strength choices.
-3. [#810](https://github.com/droidsam1/overreach/issues/810) — Extract Today week review, running plan and deload actions.
-4. [#811](https://github.com/droidsam1/overreach/issues/811) — Extract Today dashboard decisions and check-in presentation.
-5. [#812](https://github.com/droidsam1/overreach/issues/812) — Extract workout draft data and set editing.
-6. [#813](https://github.com/droidsam1/overreach/issues/813) — Extract workout setup, progression choice and exercise preparation.
-7. [#814](https://github.com/droidsam1/overreach/issues/814) — Extract workout equipment editing and draft recovery.
-8. [#815](https://github.com/droidsam1/overreach/issues/815) — Extract Plan running and hybrid calendar extensions.
-9. [#816](https://github.com/droidsam1/overreach/issues/816) — Extract Plan display rows, recovery and replanning.
-10. [#817](https://github.com/droidsam1/overreach/issues/817) — Extract Today view prompts and deload sections.
-11. [#818](https://github.com/droidsam1/overreach/issues/818) — Extract Today view options and navigation sections.
-12. [#837](https://github.com/droidsam1/overreach/issues/837) — Audit accessibility on seeded main screens.
-13. [#838](https://github.com/droidsam1/overreach/issues/838) — Run the device audit and capture matrix.
-14. [#839](https://github.com/droidsam1/overreach/issues/839) — Review simulator captures against the iPhone UX guide.
-15. [#840](https://github.com/droidsam1/overreach/issues/840) — Restore the frozen v1 backup into SwiftData.
-16. [#841](https://github.com/droidsam1/overreach/issues/841) — Generate a short iPhone device checklist.
-17. [#842](https://github.com/droidsam1/overreach/issues/842) — Add an iPhone device check report form.
-18. [#843](https://github.com/droidsam1/overreach/issues/843) — Design backup records for recommendation outcomes.
-19. [#845](https://github.com/droidsam1/overreach/issues/845) — Report aggregate next-set pilot outcomes locally.
-20. [#761](https://github.com/droidsam1/overreach/issues/761) — Run the coaching benchmark with Claude and deterministic scoring.
-21. [#763](https://github.com/droidsam1/overreach/issues/763) — Judge coaching answers and publish benchmark results.
-22. [#779](https://github.com/droidsam1/overreach/issues/779) — Build synthetic cases and clean controls for the review benchmark.
-23. [#781](https://github.com/droidsam1/overreach/issues/781) — Run the review benchmark and publish reviewer scores.
-24. [#769](https://github.com/droidsam1/overreach/issues/769) — Collect merged PR delivery metrics.
-25. [#773](https://github.com/droidsam1/overreach/issues/773) — Protect the coaching manifest in Claude Code.
-26. [#775](https://github.com/droidsam1/overreach/issues/775) — Check repository rules against staged changes before committing.
-27. [#774](https://github.com/droidsam1/overreach/issues/774) — Run fast local checks when Claude Code stops.
-28. [#776](https://github.com/droidsam1/overreach/issues/776) — Wire repository guardrails into Codex hooks.
-29. [#777](https://github.com/droidsam1/overreach/issues/777) — Protect generated coaching fixtures from direct edits.
-30. [#778](https://github.com/droidsam1/overreach/issues/778) — Document the repository agent hooks.
+21. [#837](https://github.com/droidsam1/overreach/issues/837) — Audit accessibility on seeded main screens.
+22. [#838](https://github.com/droidsam1/overreach/issues/838) — Run the device audit and capture matrix.
+23. [#839](https://github.com/droidsam1/overreach/issues/839) — Review simulator captures against the iPhone UX guide.
+31. [#763](https://github.com/droidsam1/overreach/issues/763) — Judge coaching answers and publish benchmark results.
+32. [#781](https://github.com/droidsam1/overreach/issues/781) — Run the review benchmark and publish reviewer scores.
+44. [#927](https://github.com/droidsam1/overreach/issues/927) — Chat with it over the consented context.
+45. [#944](https://github.com/droidsam1/overreach/issues/944) — Warn about unsupported continuous running in plans.
+46. [#928](https://github.com/droidsam1/overreach/issues/928) — Import a plan from a chat reply.
+47. [#929](https://github.com/droidsam1/overreach/issues/929) — Score local models on the coaching benchmark.
+50. [#952](https://github.com/droidsam1/overreach/issues/952) — Show completed lifts as done in the hybrid calendar.
+51. [#954](https://github.com/droidsam1/overreach/issues/954) — Tap a week-strip day to see planned and done activities.
+56. [#961](https://github.com/droidsam1/overreach/issues/961) — Review recent intensity before moving race-week intervals.
+57. [#962](https://github.com/droidsam1/overreach/issues/962) — Show which signals changed the action and which HRV readings were usable.
+58. [#963](https://github.com/droidsam1/overreach/issues/963) — Show the session effort target when opening a lift from a light-day cue.
+59. [#964](https://github.com/droidsam1/overreach/issues/964) — Explain an easy run window without inferring fresh legs.
 
 ## Tracking
+
+- [#924](https://github.com/droidsam1/overreach/issues/924) — Chat with a model server the user runs (ADR-0074).
+- [#887](https://github.com/droidsam1/overreach/issues/887) — Training decision reliability and recommendation provenance.
+- [#869](https://github.com/droidsam1/overreach/issues/869) — Cross-screen consistency for training facts and markers.
 
 - [#836](https://github.com/droidsam1/overreach/issues/836) — Product validation through CI, local replay and iPhone checks.
 
@@ -63,8 +52,8 @@ The [Garmin watch app backlog](https://github.com/droidsam1/overreach-monkey-clo
   integration, and residual-fatigue placement have shipped.
 - [#656](https://github.com/droidsam1/overreach/issues/656) — Progress redesign and benchmark epic; implementation
   is queued through its child issues.
-- [#576](https://github.com/droidsam1/overreach/issues/576) — Strength and recovery evidence follow-ups; implementation
-  tasks are queued through its child issues.
+- [#576](https://github.com/droidsam1/overreach/issues/576) — Strength, running and recovery evidence follow-ups. See the
+  [recommendation review plan](coaching-evals.md#recommendation-quality-reviews) for the comparison experiments.
 - [#507](https://github.com/droidsam1/overreach/issues/507) — Closed; its concurrent-training model shipped.
 - [#542](https://github.com/droidsam1/overreach/issues/542) — Closed by PR #683, plan validation and packaging CLI.
 - [#662](https://github.com/droidsam1/overreach/issues/662) — Research specification shipped by PR #705; child implementation
@@ -79,7 +68,8 @@ The [Garmin watch app backlog](https://github.com/droidsam1/overreach-monkey-clo
 
 ## Deferred
 
-- [#844](https://github.com/droidsam1/overreach/issues/844) — Persist next-set outcomes after the owner chooses the recording default in #836.
+- [#862](https://github.com/droidsam1/overreach/issues/862) — Design recovery and training effects of cycling and
+  swimming after the Garmin import ships (#860).
 - [#724](https://github.com/droidsam1/overreach/issues/724) — Waiting for the owner to decide whether to start diagnostics now.
 - [#768](https://github.com/droidsam1/overreach/issues/768) — In-app coaching waits for coaching benchmark results (#763).
 - [#789](https://github.com/droidsam1/overreach/issues/789) — In-app coaching waits for coaching benchmark results (#763).
@@ -110,6 +100,10 @@ The [Garmin watch app backlog](https://github.com/droidsam1/overreach-monkey-clo
 
 Agents can prepare these but not finish them.
 
+- Run the one paid Claude smoke run of the coaching benchmark with your `ANTHROPIC_API_KEY`, following the
+  [runner guide](coaching-evals.md). The runner and offline tests shipped in #847 —
+  [#761](https://github.com/droidsam1/overreach/issues/761).
+- Choose which activity takes the circle and which the badge for an optional lift with a required run — [#953](https://github.com/droidsam1/overreach/issues/953).
 - Approve the budget for the first coaching benchmark report before #763 — [#794](https://github.com/droidsam1/overreach/issues/794).
 - Choose how to attribute agent sessions to PRs before #771 — [#770](https://github.com/droidsam1/overreach/issues/770).
 

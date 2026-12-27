@@ -322,11 +322,11 @@ struct RootView: View {
         // The Garmin setup from Settings or Today. One model, shown over whatever is on screen.
         .sheet(isPresented: garminSetupInApp) { GarminSetupView(model: garminModel) }
         .onChange(of: garminModel.connection?.lastSync) {
+            Task { await todayModel.load() }
             if recoveryModel.hasLoaded { Task { await recoveryModel.load() } }
             Task { await container.refreshRunWeather() }
         }
         .onChange(of: garminModel.isConnected) {
-            // New Garmin data: Today shows it at once.
             Task { await todayModel.load() }
             Task { await recoveryModel.load() }
         }
@@ -378,7 +378,6 @@ struct RootView: View {
             if !garminModel.isPresented { planDocumentRetryToken += 1 }
         }
     }
-
     private var settings: some View {
         SettingsView(
             importModel: importModel, backupModel: backupModel, garminModel: garminModel,
@@ -390,6 +389,7 @@ struct RootView: View {
                 Label("Exercises", systemImage: "figure.strengthtraining.traditional")
             }
             .badge(exercisesModel.needsMappingCount)
+            ModelServerSettingsLink(model: container.makeModelServerSettingsModel())
             if let bodyMassModel = container.makeBodyMassSettingsModel() {
                 NavigationLink {
                     BodyMassSettingsView(model: bodyMassModel)

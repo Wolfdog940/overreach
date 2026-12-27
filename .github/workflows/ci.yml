@@ -19,12 +19,18 @@ jobs:
           fetch-depth: 0  # compare source budgets with origin/main
       - name: Check repository rules
         run: python3 scripts/check-repo.py
+      - name: Test recorded sport boundary
+        run: python3 scripts/test-recorded-sport-boundary.py
       - name: Check Swift source file budgets
         run: python3 scripts/file-size-budget.py --check
       - name: Test Swift source file budgets
         run: python3 scripts/test-file-size-budget.py
       - name: Test priority selection
         run: python3 scripts/test-priority-queue.py
+      - name: Test the device checklist
+        run: python3 scripts/test-device-checklist.py
+      - name: Test delivery metrics
+        run: python3 scripts/test-agent-delivery-metrics.py
       - name: Test agent tools
         run: python3 scripts/test-agent-tools.py
       - name: Check that no other PR claims this task
@@ -56,6 +62,9 @@ jobs:
           python3 scripts/test-coaching-benchmark.py "$(swift build --package-path Packages/OverreachCore --show-bin-path)/overreach-coach"
           python3 scripts/test-benchmark-checks.py "$(swift build --package-path Packages/OverreachCore --show-bin-path)/overreach-coach"
           python3 scripts/test-eval-coaching.py
+          python3 scripts/hooks/test-pre-commit.py
+          python3 scripts/hooks/test-protect-coaching-files.py
+          python3 scripts/hooks/test-check-on-stop.py
 
   apple:
     name: Kit tests, lint and app build (macOS)
@@ -81,6 +90,8 @@ jobs:
       - name: Generate Xcode project
         working-directory: App
         run: xcodegen generate
+      - name: Check generated local network usage description
+        run: /usr/libexec/PlistBuddy -c 'Print :NSLocalNetworkUsageDescription' App/Info.plist | grep -q .
       - name: Build app (simulator, unsigned)
         run: |
           xcodebuild build \

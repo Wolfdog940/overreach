@@ -12,6 +12,7 @@ struct TodayWeekCard: View {
     let strength: ScheduledTrainingRow?
     let runs: [ScheduledTrainingRow]
     var extras: [OptionalRoutineExtra] = []
+    var cardio: [CardioActivitySummary] = []
     let openStrength: () -> Void
     let openRun: () -> Void
     var reviewPlanned: (TodayPlannedOccurrence) -> Void = { _ in }
@@ -58,8 +59,19 @@ struct TodayWeekCard: View {
                 } else {
                     plainRows
                 }
+                if !cardio.isEmpty {
+                    if week == nil {
+                        SectionHeader(Text("Your week"), font: .title3.weight(.semibold))
+                    } else {
+                        Divider()
+                    }
+                    ForEach(cardio) { activity in
+                        CardioActivityRow(activity: activity, showsDisclosureIndicator: true)
+                            .buttonStyle(.plain)
+                    }
+                }
                 if !extras.isEmpty {
-                    if week != nil || strength != nil || !runs.isEmpty { Divider() }
+                    if week != nil || strength != nil || !runs.isEmpty || !cardio.isEmpty { Divider() }
                     ForEach(extras) { extra in extraRow(extra) }
                 }
             }
@@ -68,10 +80,16 @@ struct TodayWeekCard: View {
 
     private func completedSessionRow(_ session: TodayCompletedSession) -> some View {
         HStack(spacing: Spacing.small + Spacing.xSmall) {
-            IconTile(
-                symbolName: session.reference.isRun ? Symbols.run : Symbols.strength,
-                color: session.reference.isRun ? ActivityPalette.run : ActivityPalette.strength
-            )
+            HStack(spacing: 2) {
+                ForEach(session.recordedSports, id: \.self) { sport in
+                    Image(systemName: sport.symbolName)
+                        .font(.subheadline.weight(.semibold))
+                        .foregroundStyle(sport == .running ? ActivityPalette.run : ActivityPalette.strength)
+                }
+            }
+            .frame(minWidth: 36, minHeight: 36)
+            .accessibilityElement(children: .ignore)
+            .accessibilityLabel(session.recordedSports.map(\.accessibilityName).formatted(.list(type: .and)))
             VStack(alignment: .leading, spacing: 2) {
                 Text(verbatim: session.title).font(.headline)
                 Text(verbatim: session.date).font(.footnote).foregroundStyle(.secondary)
@@ -235,14 +253,9 @@ struct TodayWeekCard: View {
         return WeekDay(
             id: cell.id.hashValue, initial: cell.label, kind: kind, accessibilityLabel: cell.accessibilityLabel,
             isToday: cell.isToday,
-            marksRunWindow: cell.hasRunWindow
+            marksRunWindow: cell.hasRunWindow,
+            recordedActivitySymbols: cell.recordedSports.map(\.symbolName),
+            runBadge: cell.runBadge.map(WeekRunBadgeKind.init)
         )
-    }
-}
-
-private extension TodayCompletedSession.Reference {
-    var isRun: Bool {
-        if case .run = self { return true }
-        return false
     }
 }

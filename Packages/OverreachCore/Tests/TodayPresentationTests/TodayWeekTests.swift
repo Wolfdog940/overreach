@@ -30,7 +30,24 @@ private actor WeekSource: MetricsSource {
 private struct OneCheckIn: CheckInRepository {
     let stored: CheckIn
     func checkIn(for day: CalendarDay) async throws -> CheckIn? { day == stored.day ? stored : nil }
-    func checkIns(in range: ClosedRange<CalendarDay>) async throws -> [CheckIn] { [] }
+    func checkIns(in range: ClosedRange<CalendarDay>) async throws -> [CheckIn] {
+        range.contains(stored.day) ? [stored] : []
+    }
+    func save(_ checkIn: CheckIn) async throws {}
+}
+
+private actor RecoveringTodayCheckIns: CheckInRepository {
+    private struct Unavailable: Error {}
+    private var fails = true
+    func recover() { fails = false }
+    func checkIn(for day: CalendarDay) async throws -> CheckIn? {
+        if fails { throw Unavailable() }
+        return nil
+    }
+    func checkIns(in range: ClosedRange<CalendarDay>) async throws -> [CheckIn] {
+        if fails { throw Unavailable() }
+        return []
+    }
     func save(_ checkIn: CheckIn) async throws {}
 }
 
@@ -44,6 +61,26 @@ private struct OneStrengthRecording: RecordedStrengthSource {
 struct TodayWeekTests {
     private let now = Date(timeIntervalSince1970: 1_790_000_000)
     private let calendar = Calendar(identifier: .gregorian)
+
+    @Test func unreadableCheckInWithholdsGuidanceAndRecoveryRestoresIt() async throws {
+        let checkIns = RecoveringTodayCheckIns()
+        let source = WeekSource(days: [day(0, sleepHours: 8, hrv: nil, steps: 4_000)])
+        let store = TestStore()
+        var profile = AthleteProfile()
+        profile.deloads = [DeloadRecord(start: CalendarDay(now, calendar: calendar), days: 7)]
+        try await store.save(profile)
+        let model = TodayModel(
+            sources: [source], checkIns: checkIns, profiles: store, workouts: store, calendar: calendar
+        )
+        await model.load(now: now)
+        #expect(model.readinessLevel == .unknown)
+        #expect(model.deloadAdvice == nil)
+        #expect(model.sleepHours != nil)
+        await checkIns.recover()
+        await model.load(now: now)
+        #expect(model.readinessLevel != .unknown)
+        #expect(model.deloadAdvice != nil)
+    }
 
     private func day(_ offset: Int, sleepHours: Double?, hrv: Double?, steps: Int?) -> DailyMetrics {
         var metrics = DailyMetrics(day: CalendarDay(now, calendar: calendar).adding(days: offset, calendar: calendar),
@@ -443,7 +480,8 @@ struct TodayWeekTests {
         await model.load(now: fridayNoon)
 
         #expect(model.readinessLevel == .green)
-        if datedStrength || target > 1 {
+        // The week card counts the required minimum, including when a block aims for more.
+        if datedStrength {
             #expect(model.nextAction == .startStrength(routine))
         } else if optionalRun {
             switch model.nextAction {
@@ -635,9 +673,39 @@ struct TodayWeekTests {
         #expect(try await store.profile().goal == goal)
     }
 
-    @Test func aPainFreeGoalShowsTheRunWalkExampleInOneLine() async throws {
+    @Test func anOrdinaryDistanceGoalAfterALongRunUsesRecentMinutes() async throws {
         let store = TestStore()
-        var goal = TrainingGoal(kind: .hybrid, running: RunningGoal(distanceMeters: 5_000, aimsForPainFree: true))
+        var goal = TrainingGoal(kind: .hybrid, running: RunningGoal(distanceMeters: 10_000))
+        func run(daysAgo: Int, kilometers: Double) -> RunActivity {
+            RunActivity(
+                id: "run-\(daysAgo)", source: .appleHealth,
+                startedAt: now.addingTimeInterval(-Double(daysAgo) * 86_400),
+                durationSeconds: kilometers * 360, distanceMeters: kilometers * 1_000
+            )
+        }
+        let long = run(daysAgo: 2, kilometers: 10)
+        var report = RunPainReport(long)
+        report.answer(during: 0, after: 0, settledByMorning: nil)
+        goal.record(report)
+        try await store.save(AthleteProfile(goal: goal))
+        let runs = [run(daysAgo: 7, kilometers: 7), run(daysAgo: 5, kilometers: 7), long]
+        let source = WeekSource(days: [day(0, sleepHours: 8, hrv: nil, steps: nil)], activities: runs)
+        let model = TodayModel(sources: [source], profiles: store, calendar: calendar)
+        await model.load(now: now)
+
+        #expect(model.readinessLevel == .green)
+        let option = try #require(model.runningOption)
+        #expect(option.isOptional)
+        #expect(option.advice == "If you want to run today, try 30 min at a conversational pace.")
+        #expect(option.context?.contains("3 recent runs") == true)
+        #expect(!model.hasRunWalkGuidance)
+    }
+
+    @Test(arguments: [false, true])
+    func aPainFreeGoalShowsTheRunWalkExampleInOneLine(continuous: Bool) async throws {
+        let store = TestStore()
+        let running = RunningGoal(distanceMeters: 5_000, aimsForPainFree: true, requiresContinuousRunning: continuous)
+        var goal = TrainingGoal(kind: .hybrid, running: running)
         try await store.save(AthleteProfile(goal: goal))
         let source = WeekSource(days: [day(0, sleepHours: 5, hrv: nil, steps: nil)], activities: [RunActivity(
             id: "past-run", source: .appleHealth, startedAt: now.addingTimeInterval(-2 * 86_400),
@@ -656,5 +724,81 @@ struct TodayWeekTests {
         try await store.save(AthleteProfile(goal: goal))
         await model.load(now: now)
         #expect(!model.hasRunWalkGuidance)
+    }
+
+    @Test(arguments: [false, true])
+    func repeatedBlocksExplainMissingAnswers(answered: Bool) async throws {
+        let store = TestStore()
+        let running = RunningGoal(distanceMeters: 5_000, aimsForPainFree: true, requiresContinuousRunning: true)
+        var goal = TrainingGoal(kind: .hybrid, running: running)
+        let run = RunActivity(id: "sparse", source: .appleHealth, startedAt: now.addingTimeInterval(-2 * 86_400),
+                              durationSeconds: 900, distanceMeters: answered ? 2_090 : 2_000)
+        var report = RunPainReport(run)
+        if answered {
+            report.answer(during: 0, after: 0, settledByMorning: nil)
+        }
+        goal.record(report)
+        try await store.save(AthleteProfile(goal: goal))
+        let source = WeekSource(days: [day(0, sleepHours: 5, hrv: nil, steps: nil)], activities: [run])
+        let model = TodayModel(sources: [source], profiles: store, calendar: calendar,
+                               format: Format(locale: Locale(identifier: "en_US")))
+        await model.load(now: now)
+        let option = try #require(model.runningOption)
+        #expect(option.advice == "If you want to run today, try 2 × (0.5 km easy · walk 0.25 km) · 0.5 km easy.")
+        #expect(option.explanation?.contains(answered ? "Longest recent session used: 2.09 km."
+                                                     : "Longest recent session used: 2 km.") == true)
+        #expect(option.explanation?.contains("Repeat your current running stretches.") == true)
+        #expect(option.explanation?.contains(answered ? "Running continuity was not recorded."
+                                                     : "Running continuity and symptom answers are missing.") == true)
+        #expect(model.hasRunWalkGuidance)
+        goal.setRunningSchedule([PlannedRun(day: CalendarDay(now, calendar: calendar), purpose: .rest)])
+        try await store.save(AthleteProfile(goal: goal))
+        await model.load(now: now)
+        #expect(!model.hasRunWalkGuidance)
+    }
+
+    @Test func verifiedContinuousRunExplainsTheLongerStretch() async throws {
+        let store = TestStore()
+        let running = RunningGoal(distanceMeters: 5_000, aimsForPainFree: true, requiresContinuousRunning: true)
+        var goal = TrainingGoal(kind: .hybrid, running: running)
+        let run = RunActivity(id: "continuous", source: .garmin, startedAt: now.addingTimeInterval(-2 * 86_400),
+                              durationSeconds: 900, distanceMeters: 2_000, runWalk: .init(
+                                running: .init(distanceMeters: 2_000, durationSeconds: 900, segments: 1,
+                                               longestSegmentMeters: 2_000)
+                              ))
+        var report = RunPainReport(run)
+        report.answer(during: 0, after: 0, settledByMorning: nil)
+        goal.record(report)
+        try await store.save(AthleteProfile(goal: goal))
+        let source = WeekSource(days: [day(0, sleepHours: 5, hrv: nil, steps: nil)], activities: [run])
+        let model = TodayModel(sources: [source], profiles: store, calendar: calendar,
+                               format: Format(locale: Locale(identifier: "en_US")))
+        await model.load(now: now)
+        let option = try #require(model.runningOption)
+        #expect(option.advice.contains("2.2 km easy"))
+        #expect(option.explanation?.contains("Your running stretch grows by a small step.") == true)
+    }
+
+    @Test func reachingTheGoalDistanceDoesNotClaimTheStretchGrew() async throws {
+        let store = TestStore()
+        var goal = TrainingGoal(kind: .hybrid, running: RunningGoal(
+            distanceMeters: 2_050, aimsForPainFree: true, requiresContinuousRunning: true
+        ))
+        let run = RunActivity(id: "continuous", source: .garmin, startedAt: now.addingTimeInterval(-2 * 86_400),
+                              durationSeconds: 900, distanceMeters: 2_050, runWalk: .init(
+                                running: .init(distanceMeters: 2_050, durationSeconds: 900, segments: 1,
+                                               longestSegmentMeters: 2_050)
+                              ))
+        var report = RunPainReport(run)
+        report.answer(during: 0, after: 0, settledByMorning: nil)
+        goal.record(report)
+        try await store.save(AthleteProfile(goal: goal))
+        let source = WeekSource(days: [day(0, sleepHours: 5, hrv: nil, steps: nil)], activities: [run])
+        let model = TodayModel(sources: [source], profiles: store, calendar: calendar,
+                               format: Format(locale: Locale(identifier: "en_US")))
+        await model.load(now: now)
+        let option = try #require(model.runningOption)
+        #expect(option.explanation?.contains("Repeat your current running stretches.") == true)
+        #expect(option.explanation?.contains("Your running stretch grows") == false)
     }
 }

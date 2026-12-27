@@ -45,10 +45,11 @@ struct TodayRunOfferTests {
 
     private func model(
         lastDaysAgo: Int = 1, routine: WalkingRoutine = WalkingRoutine(), runs: [RunActivity]? = nil,
-        sleepHours: Double = 5, checkIn: CheckInRepository? = nil, answers: DogRunAnswers = DogRunAnswers()
+        sleepHours: Double = 5, checkIn: CheckInRepository? = nil, answers: DogRunAnswers = DogRunAnswers(),
+        goal: TrainingGoal? = nil
     ) async throws -> TodayModel {
         let store = TestStore(exercises: [squat, bench], sessions: rotation(lastDaysAgo: lastDaysAgo))
-        try await store.save(AthleteProfile(walkingRoutine: routine))
+        try await store.save(AthleteProfile(walkingRoutine: routine, goal: goal))
         let source = RunOfferSource(day: today, sleepHours: sleepHours, runs: runs ?? [run(daysAgo: 4)])
         let model = TodayModel(
             sources: [source], checkIns: checkIn, profiles: store, workouts: store, exercises: store,
@@ -66,6 +67,16 @@ struct TodayRunOfferTests {
         #expect(offer.fallback?.hasPrefix("Not today? ") == true)
         #expect(offer.fallback?.hasSuffix(" also works") == true)
         #expect(!offer.reason.isEmpty)
+    }
+
+    @Test func optionalRunExplainsMissingContinuity() async throws {
+        let goal = TrainingGoal(kind: .hybrid, running: RunningGoal(
+            distanceMeters: 5_000, aimsForPainFree: true, requiresContinuousRunning: true
+        ))
+        let model = try await model(goal: goal)
+        let offer = try #require(model.runOffer)
+        #expect(offer.explanation?.contains("Longest recent session used: 4 km.") == true)
+        #expect(offer.explanation?.contains("Running continuity and symptom answers are missing.") == true)
     }
 
     @Test func theDogsNameAppearsInTheOffer() async throws {
@@ -252,6 +263,8 @@ private struct SickCheckIn: CheckInRepository {
     func checkIn(for day: CalendarDay) async throws -> CheckIn? {
         day == self.day ? CheckIn(day: day, isSick: true) : nil
     }
-    func checkIns(in range: ClosedRange<CalendarDay>) async throws -> [CheckIn] { [] }
+    func checkIns(in range: ClosedRange<CalendarDay>) async throws -> [CheckIn] {
+        range.contains(day) ? [CheckIn(day: day, isSick: true)] : []
+    }
     func save(_ checkIn: CheckIn) async throws {}
 }

@@ -4,6 +4,7 @@ import SwiftUI
 public enum WeekDayKind: Sendable, CaseIterable {
     case strengthDone
     case runDone
+    case cardioDone
     case restLogged
     case restImplied
     case missed
@@ -19,6 +20,7 @@ public enum WeekDayKind: Sendable, CaseIterable {
         case .strengthDone, .plannedStrength, .plannedOptionalStrength: ActivityPalette.strength
         case .runDone, .plannedRun, .plannedOptionalRun: ActivityPalette.run
         case .restLogged: ActivityPalette.rest
+        case .cardioDone: Color.primary
         case .restImplied, .missed: Color.secondary
         case .empty: Color.secondary
         }
@@ -30,12 +32,13 @@ public enum WeekDayKind: Sendable, CaseIterable {
         case .strengthDone, .plannedStrength, .plannedOptionalStrength: Symbols.strength
         case .runDone, .plannedRun, .plannedOptionalRun: Symbols.run
         case .restLogged: Symbols.rest
+        case .cardioDone: Symbols.cardio
         case .restImplied, .missed: nil
         case .empty: nil
         }
     }
 
-    var isFilled: Bool { self == .strengthDone || self == .runDone }
+    var isFilled: Bool { self == .strengthDone || self == .runDone || self == .cardioDone }
     var isOptional: Bool { self == .plannedOptionalStrength || self == .plannedOptionalRun }
     var isMissed: Bool { self == .missed }
     var isImpliedRest: Bool { self == .restImplied }
@@ -51,16 +54,29 @@ public struct WeekDay: Identifiable, Sendable {
     public let accessibilityLabel: String
     /// A small dot under the circle: a day that suits an easy run. It adds no block and no new circle kind.
     public let marksRunWindow: Bool
+    public let recordedActivitySymbols: [String]
+    public let runBadge: WeekRunBadgeKind?
+
+    /// A planned or logged-rest symbol stays visible alongside any workouts that were recorded.
+    var displaySymbols: [String] {
+        // The badge already shows the run, so the circle does not repeat it.
+        let recorded = recordedActivitySymbols.filter { runBadge == nil || $0 != Symbols.run }
+        let symbol = kind == .missed && runBadge != nil ? Symbols.strength : kind.symbolName
+        guard let status = symbol, recorded.isEmpty || !kind.isFilled else { return recorded }
+        return recorded.contains(status) ? recorded : [status] + recorded
+    }
 
     public init(
         id: Int, initial: String, kind: WeekDayKind, accessibilityLabel: String, isToday: Bool = false,
-        marksRunWindow: Bool = false
+        marksRunWindow: Bool = false, recordedActivitySymbols: [String] = [], runBadge: WeekRunBadgeKind? = nil
     ) {
         self.id = id
         self.initial = initial
         self.kind = kind
         self.isToday = isToday
         self.marksRunWindow = marksRunWindow
+        self.recordedActivitySymbols = recordedActivitySymbols
+        self.runBadge = runBadge
         self.accessibilityLabel = accessibilityLabel
     }
 }
@@ -74,10 +90,16 @@ public struct WeekStrip: View {
     }
 
     public var body: some View {
-        HStack(spacing: Spacing.xSmall) {
-            ForEach(days) { day in
-                DayCell(day: day)
+        VStack(alignment: .leading, spacing: Spacing.small) {
+            HStack(spacing: Spacing.xSmall) {
+                ForEach(days) { day in
+                    DayCell(day: day)
+                }
             }
+            Text("Filled = done · Outline = planned · Dashed = optional")
+                .font(.caption)
+                .foregroundStyle(.secondary)
+                .fixedSize(horizontal: false, vertical: true)
         }
     }
 }
@@ -96,6 +118,11 @@ private struct DayCell: View {
             circle
                 .frame(maxWidth: min(diameter, 60), maxHeight: min(diameter, 60))
                 .aspectRatio(1, contentMode: .fit)
+                .overlay(alignment: .bottomTrailing) {
+                    if let badge = day.runBadge {
+                        WeekRunBadgeView(kind: badge).offset(x: 5, y: 5)
+                    }
+                }
             Circle()
                 .fill(day.marksRunWindow ? ActivityPalette.run : Color.clear)
                 .frame(width: 5, height: 5)
@@ -123,19 +150,43 @@ private struct DayCell: View {
             } else {
                 Circle().strokeBorder(kind.color, lineWidth: 2)
             }
-            if let symbol = kind.symbolName {
-                Image(systemName: symbol)
-                    .font(.system(size: 14, weight: .semibold))
-                    .foregroundStyle(symbolColor(kind))
-                    .accessibilityHidden(true)
+            activityIcons
+        }
+    }
+
+    @ViewBuilder private var activityIcons: some View {
+        let symbols = day.displaySymbols
+        switch symbols.count {
+        case 0:
+            EmptyView()
+        case 1:
+            icons(symbols, size: 14)
+        case 2:
+            icons(symbols, size: 10)
+        default:
+            VStack(spacing: 1) {
+                icons(Array(symbols.prefix(2)), size: 8)
+                icons(Array(symbols.dropFirst(2)), size: 8)
             }
         }
     }
 
-    private func symbolColor(_ kind: WeekDayKind) -> Color {
+    private func icons(_ symbols: [String], size: CGFloat) -> some View {
+        HStack(spacing: 1) {
+            ForEach(symbols, id: \.self) { symbol in
+                Image(systemName: symbol)
+                    .font(.system(size: size, weight: .semibold))
+                    .foregroundStyle(iconColor(for: symbol))
+            }
+        }
+        .accessibilityHidden(true)
+    }
+
+    private func iconColor(for symbol: String) -> Color {
+        let kind = day.kind
         if kind.isFilled { return StatusTone.positive.onAccent }
-        if kind.isOptional { return kind.color.opacity(0.6) }
-        return kind.color
+        guard symbol == kind.symbolName else { return .primary }
+        return kind.isOptional ? kind.color.opacity(0.6) : kind.color
     }
 }
 
@@ -156,7 +207,10 @@ private let previewDays: [WeekDay] = [
     .init(id: 1, initial: "T", kind: .runDone, accessibilityLabel: "Tuesday: run done"),
     .init(id: 2, initial: "W", kind: .restLogged, accessibilityLabel: "Wednesday: rest logged"),
     .init(id: 3, initial: "T", kind: .plannedRun, accessibilityLabel: "Thursday, today: planned run", isToday: true),
-    .init(id: 4, initial: "F", kind: .plannedStrength, accessibilityLabel: "Friday: strength planned"),
+    .init(
+        id: 4, initial: "F", kind: .plannedStrength, accessibilityLabel: "Friday: strength planned, optional run",
+        runBadge: .optional
+    ),
     .init(id: 5, initial: "S", kind: .plannedRun, accessibilityLabel: "Saturday: run planned"),
     .init(id: 6, initial: "S", kind: .plannedOptionalRun, accessibilityLabel: "Sunday: optional run"),
 ]

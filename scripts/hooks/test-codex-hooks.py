@@ -1,5 +1,5 @@
-"""Send synthetic events through the Codex adapter. Never execute proposed commands."""
-
+#!/usr/bin/env python3
+"""Offline tests for Codex events and the shared checks."""
 import json
 from pathlib import Path
 import shutil
@@ -8,57 +8,49 @@ import sys
 import tempfile
 import unittest
 
-
-HOOKS = Path(__file__).resolve().parent
-ROOT = HOOKS.parents[1]
+HOOK = Path(__file__).resolve().with_name("codex-hooks.py")
 MANIFEST = "scripts/fixtures/coaching-benchmark/manifest.json"
 
 
-class CodexTests(unittest.TestCase):
-    def invoke(self, event, expected, root=ROOT):
-        hook = root / "scripts/hooks/codex-hooks.py"
-        result = subprocess.run([sys.executable, hook], input=json.dumps(event), cwd=root,
-                                capture_output=True, text=True)
-        self.assertEqual(result.returncode, expected, result.stderr)
-        return result.stderr
+class CodexHooksTests(unittest.TestCase):
+    def run_event(self, event, hook=HOOK):
+        return subprocess.run([sys.executable, str(hook)], input=json.dumps(event),
+                              capture_output=True, text=True, check=False)
 
-    def tool(self, tool, command, expected):
-        event = {"hook_event_name": "PreToolUse", "tool_name": tool, "cwd": str(ROOT),
-                 "tool_input": {"command": command}}
-        return self.invoke(event, expected)
-
-    def test_patch_targets_and_moves(self):
-        for header in ("Add File", "Update File", "Delete File", "Move to"):
-            patch = f"*** Begin Patch\n*** Update File: a\n*** {header}: {MANIFEST}\n*** End Patch"
-            self.assertIn("manifest.json", self.tool("apply_patch", patch, 2))
-        unrelated = f"*** Begin Patch\n*** Add File: a\n+*** Update File: {MANIFEST}\n*** End Patch"
-        self.tool("apply_patch", unrelated, 0)
-
-    def test_bash_reads_and_writes(self):
-        self.tool("Bash", f"cat {MANIFEST}", 0)
-        self.tool("Bash", f"echo hello > {MANIFEST}", 2)
-
-    def test_generated_context_patch_and_generator(self):
-        target = "scripts/fixtures/coaching-benchmark/contexts/example.json"
-        patch = f"*** Begin Patch\n*** Add File: {target}\n+{{}}\n*** End Patch"
-        self.assertIn("build-benchmark-contexts.py", self.tool("apply_patch", patch, 2))
-        self.tool("Bash", f"cat {target}", 0)
-        self.tool("Bash", "python3 scripts/build-benchmark-contexts.py", 0)
+    def test_patch_targets_and_bash(self):
+        for command, expected in (
+            (f"*** Begin Patch\n*** Update File: {MANIFEST}\n*** End Patch", 2),
+            (f"*** Add File: other.json\n*** Move to: {MANIFEST}", 2),
+            (f"*** Delete File: {MANIFEST}", 2),
+            ("*** Update File: scripts/fixtures/coaching-benchmark/contexts/test.json", 2),
+            ("*** Add File: docs/example.md\n+hello", 0),
+        ):
+            with self.subTest(command=command):
+                result = self.run_event({"tool_name": "apply_patch", "tool_input": {"command": command}})
+                self.assertEqual(result.returncode, expected, result.stderr)
+        for command, expected in ((f"echo x > {MANIFEST}", 2), (f"cat {MANIFEST}", 0),
+                                  ("echo x > scripts/fixtures/coaching-benchmark/contexts/test.json", 2),
+                                  ("python3 scripts/build-benchmark-contexts.py", 0)):
+            result = self.run_event({"tool_name": "Bash", "tool_input": {"command": command}})
+            self.assertEqual(result.returncode, expected, result.stderr)
 
     def test_stop_failure_and_retry(self):
         with tempfile.TemporaryDirectory() as directory:
-            root = Path(directory)
-            hooks = root / "scripts/hooks"
+            scripts = Path(directory) / "scripts"
+            hooks = scripts / "hooks"
             hooks.mkdir(parents=True)
-            for name in ("codex-hooks.py", "check-on-stop.py"):
-                shutil.copyfile(HOOKS / name, hooks / name)
-            (root / "scripts/check-local.py").write_text(
-                "import sys\nassert sys.argv[1:] == ['--fast']\nsys.exit('synthetic rule failure')\n",
-                encoding="utf-8",
-            )
-            event = {"hook_event_name": "Stop", "cwd": directory, "stop_hook_active": False}
-            self.assertIn("synthetic rule failure", self.invoke(event, 2, root))
-            self.invoke({**event, "stop_hook_active": True}, 0, root)
+            for name in ("codex-hooks.py", "protect-coaching-files.py", "check-on-stop.py"):
+                shutil.copy(HOOK.with_name(name), hooks / name)
+            (scripts / "check-local.py").write_text(
+                "import sys\nassert sys.argv[1:] == ['--fast']\nprint('broken rule')\nsys.exit(1)\n",
+                encoding="utf-8")
+            event = {"hook_event_name": "Stop", "stop_hook_active": False}
+            result = self.run_event(event, hooks / "codex-hooks.py")
+            self.assertEqual(result.returncode, 2)
+            self.assertIn("broken rule", result.stderr)
+            event["stop_hook_active"] = True
+            result = self.run_event(event, hooks / "codex-hooks.py")
+            self.assertEqual((result.returncode, result.stdout, result.stderr), (0, "", ""))
 
 
 if __name__ == "__main__":

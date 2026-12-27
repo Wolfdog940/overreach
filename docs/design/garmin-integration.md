@@ -168,8 +168,8 @@ What this means for Overreach:
 
 - **Allowed as designed.** Each person runs their own copy (built or sideloaded, ADR-0021) and uses it for their own
   data: a tool "that you operate for your own use". The project never receives, sees or proxies anyone's key.
-- **The key never leaves the device.** It is stored in the Keychain and sent only to Garmin's token endpoint. It must
-  not appear in backups (ADR-0018), AI reports or exchange messages (ADR-0017), logs, crash reports or analytics. A
+- **The app sends the key only to Garmin's token endpoint.** It stores the key in Keychain and uses the
+  resulting access token for data requests. Keep the key out of backups (ADR-0018), AI reports or exchange messages (ADR-0017), logs, crash reports or analytics. A
   test in `GarminImport`/`GarminSource` should guard the export paths.
 - **Rate limits are unpublished and can change.** The client throttles itself (a small per-sync request budget and
   spacing between calls), backs off on 429/427/5xx with jitter, honours `Retry-After`, and never retries in a loop.
@@ -308,6 +308,17 @@ values win where both have them (HRV, sleep stages), and Health fills the rest.
   keeps current records when IDs or days overlap, and leaves the normal Garmin resync window in place. The
   backup omits credentials, API payloads, precise GPS tracks and sync state. See [#324](https://github.com/droidsam1/overreach/issues/324).
 - **Provenance.** `DailyMetrics.sources` already records Garmin; reasons on Today can say "HRV from Garmin".
+
+### Cycling and swimming
+
+Cycling (including indoor and virtual rides) and swimming (pool and open water) use the existing activity-list
+request. The cache and portable backup preserve Garmin activity IDs, starts, durations and available distance
+and average heart rate. The next sync after upgrading an older cache revisits the usual 60-day first-sync window.
+
+History shows these activities in the list and calendar. Today shows them among the recorded activities for the
+current week. Trends compares session counts and minutes over the last seven days with the preceding three weeks.
+How to use those sessions for recovery and recommendations is tracked in
+[#862](https://github.com/droidsam1/overreach/issues/862).
 
 ### Strength workouts recorded on the watch
 

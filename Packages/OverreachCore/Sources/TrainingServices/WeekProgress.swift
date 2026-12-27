@@ -7,6 +7,8 @@ import Foundation
 /// Counting rules (the ones Plan already used):
 /// - A dated run is done only when a recording is linked to it (ADR-0040); a dated strength entry when a completed
 ///   session of its routine was logged that day.
+/// - The strip shows watch-recorded strength on its actual day even without a logged routine. A watch cannot
+///   identify the routine, so this display does not credit the dated entry or the weekly session count.
 /// - Rest entries, postponed runs and optional runs are not planned sessions, so a missed day never shows as a
 ///   failure. An optional run that was done still shows on its day.
 /// - Without dated strength the current block's weekly minimum counts (its target when it gives no range), next to
@@ -40,7 +42,7 @@ public struct WeekProgress: Hashable, Sendable {
         public var state: WeekDayState {
             switch done {
             case .strength: return .strengthDone
-            case .run: return .runDone
+            case .run: return liftState ?? .runDone
             case .both: return .bothDone
             case .restLogged: return .restLogged
             case .nothing:
@@ -53,11 +55,74 @@ public struct WeekProgress: Hashable, Sendable {
             }
         }
 
+        /// The lift still to show on a day whose run is done. A past optional lift that was skipped is not shown.
+        private var liftState: WeekDayState? {
+            if missedStrength { return .missed }
+            if plannedStrength { return .plannedStrength }
+            return plannedOptionalStrength && day >= referenceDay ? .plannedOptionalStrength : nil
+        }
+
+        /// The run of a day whose circle shows a lift; `nil` when the circle already is the run, or there is none.
+        public var runBadge: WeekRunBadge? {
+            let showsLift = switch state {
+            case .strengthDone, .bothDone, .plannedStrength, .plannedOptionalStrength: true
+            case .missed: missedStrength
+            default: false
+            }
+            guard showsLift else { return nil }
+            if done == .run || done == .both { return .done }
+            if missedRun { return .missed }
+            if plannedRun { return .pending }
+            return plannedOptionalRun && day >= referenceDay ? .optional : nil
+        }
+
         public var displayState: WeekDayState {
             if done == .nothing, !isPlanned, !plannedOptionalStrength, !plannedOptionalRun, day < referenceDay {
                 return .restImplied
             }
             return state
+        }
+
+        /// What a day shows given the sports recorded on it: recorded strength, cycling or swimming never read
+        /// as unlogged rest.
+        public func displayState(recorded sports: [RecordedSport]) -> WeekDayState {
+            if showsRecordedLift(sports) {
+                let ran = done == .run || done == .both
+                return Self.showingRecordings(displayState, recorded: ran ? sports + [.running] : sports)
+            }
+            let cardioOnly = !sports.isEmpty && sports.allSatisfy { $0 == .cycling || $0 == .swimming }
+            return displayState(recordedCardio: cardioOnly)
+        }
+
+        /// A watch cannot identify the planned routine. Show its strength recording when the day has no lift
+        /// planned or the planned one was missed, while keeping the weekly count tied to logged sessions.
+        private func showsRecordedLift(_ sports: [RecordedSport]) -> Bool {
+            let isLogged = done == .strength || done == .both
+            return !isLogged && sports.contains(.strength) && (missedStrength || !plannedStrength)
+        }
+
+        /// The recorded sports of a day with no logged or pending lift, on the week strips and the hybrid
+        /// calendar alike. A lift shows over any run plan, together with a recorded run.
+        public static func showingRecordings(
+            _ state: WeekDayState, recorded sports: [RecordedSport]
+        ) -> WeekDayState {
+            if sports.contains(.strength) { return sports.contains(.running) ? .bothDone : .strengthDone }
+            guard state == .restImplied || state == .empty, !sports.isEmpty else { return state }
+            return sports.contains(.running) ? .runDone : .cardioDone
+        }
+
+        public func displayRunBadge(recorded sports: [RecordedSport]) -> WeekRunBadge? {
+            guard showsRecordedLift(sports) else { return runBadge }
+            if displayState(recorded: sports) == .bothDone { return nil }
+            if missedRun { return .missed }
+            if plannedRun { return .pending }
+            return plannedOptionalRun && day >= referenceDay ? .optional : nil
+        }
+
+        /// Include recorded cardio in the display without crediting it to a strength or running assignment.
+        public func displayState(recordedCardio: Bool) -> WeekDayState {
+            let state = displayState
+            return recordedCardio && (state == .restImplied || state == .empty) ? .cardioDone : state
         }
     }
 
@@ -68,6 +133,8 @@ public struct WeekProgress: Hashable, Sendable {
         /// 1-based.
         public let week: Int
         public let weeks: Int
+        public let start: CalendarDay
+        public let end: CalendarDay
     }
 
     public struct Inputs: Sendable {
@@ -76,25 +143,32 @@ public struct WeekProgress: Hashable, Sendable {
         public var sessions: [StrengthSession]
         /// Recorded runs, planned or not.
         public var recordedRuns: [RunActivity]
+        public var recordedCardioDays: Set<CalendarDay>
         public var restDays: [CalendarDay]
         public var deloadDays: Set<CalendarDay>
         /// The block's weekly target and sessions done, used when no entry is dated this week.
         public var blockWeek: (planned: Int, done: Int)?
         public var currentBlock: TrainingBlock?
+        public var blockPeriodEnd: CalendarDay?
+        var sessionsAvailable = true
 
         public init(
             strength: [PlannedStrength] = [], runs: [PlannedRun] = [], sessions: [StrengthSession] = [],
             recordedRuns: [RunActivity] = [], restDays: [CalendarDay] = [], deloadDays: Set<CalendarDay> = [],
-            blockWeek: (planned: Int, done: Int)? = nil, currentBlock: TrainingBlock? = nil
+            blockWeek: (planned: Int, done: Int)? = nil, currentBlock: TrainingBlock? = nil,
+            blockPeriodEnd: CalendarDay? = nil,
+            recordedCardioDays: Set<CalendarDay> = []
         ) {
             self.strength = strength
             self.runs = runs
             self.sessions = sessions
             self.recordedRuns = recordedRuns
+            self.recordedCardioDays = recordedCardioDays
             self.restDays = restDays
             self.deloadDays = deloadDays
             self.blockWeek = blockWeek
             self.currentBlock = currentBlock
+            self.blockPeriodEnd = blockPeriodEnd
         }
     }
 
@@ -172,18 +246,22 @@ public struct WeekProgress: Hashable, Sendable {
                 plannedStrength: requiredStrength,
                 plannedRun: requiredRun,
                 plannedOptionalStrength: optionalStrength,
-                plannedOptionalRun: optionalRun, missedStrength: day < today && requiredStrength,
+                plannedOptionalRun: optionalRun,
+                missedStrength: inputs.sessionsAvailable && day < today && requiredStrength,
                 missedRun: day < today && requiredRun, referenceDay: today,
                 isDeload: inputs.deloadDays.contains(day)
             )
         }
-        let blockWeek = inputs.currentBlock.flatMap { Self.blockWeek($0, today: today, calendar: calendar) }
+        let blockWeek = inputs.currentBlock.flatMap {
+            Self.blockWeek($0, today: today, periodEnd: inputs.blockPeriodEnd, calendar: calendar)
+        }
         let progress = WeekProgress(
             days: days, sessionsPlanned: planned, sessionsDone: done,
             strengthPlanned: strengthTarget.planned, strengthDone: strengthTarget.done,
             runsPlanned: plannedRuns.count, runsDone: runsDone,
             block: blockWeek,
             hasEntries: planned > 0 || blockWeek != nil
+                || !inWeek.isDisjoint(with: inputs.recordedCardioDays)
                 || weekDays.contains { sessionDays.contains($0) || runDays.contains($0) || rests.contains($0) }
                 || days.contains(where: \.isPlanned)
         )
@@ -211,13 +289,21 @@ public struct WeekProgress: Hashable, Sendable {
         return (block.requiredSessionsPerWeek, done)
     }
 
-    private static func blockWeek(_ block: TrainingBlock, today: CalendarDay, calendar: Calendar) -> BlockWeek? {
+    private static func blockWeek(
+        _ block: TrainingBlock, today: CalendarDay, periodEnd: CalendarDay?, calendar: Calendar
+    ) -> BlockWeek? {
         guard block.isDeclared, let weeks = block.plannedWeeks, weeks > 0, block.start <= today else { return nil }
         let elapsed = calendar.dateComponents(
             [.day], from: block.start.startDate(in: calendar), to: today.startDate(in: calendar)
         ).day ?? 0
         let week = elapsed / 7 + 1
         guard week <= weeks else { return nil }
-        return BlockWeek(focus: block.focus, name: block.name, week: week, weeks: weeks)
+        let start = block.start.adding(days: (week - 1) * 7, calendar: calendar)
+        let naturalEnd = start.adding(days: 6, calendar: calendar)
+        let end = min(naturalEnd, periodEnd ?? naturalEnd)
+        return BlockWeek(
+            focus: block.focus, name: block.name, week: week, weeks: weeks,
+            start: start, end: end
+        )
     }
 }

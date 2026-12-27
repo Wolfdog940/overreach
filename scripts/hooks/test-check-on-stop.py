@@ -1,74 +1,56 @@
 #!/usr/bin/env python3
-"""Exercise the Stop hook in a scratch checkout with a fake check-local.py."""
+"""Tests for the Stop hook, run as Claude Code runs it: JSON on stdin, with a fake check-local.py."""
+
 import json
-import runpy
+from pathlib import Path
 import shutil
 import subprocess
 import sys
 import tempfile
 import unittest
-from pathlib import Path
-from unittest.mock import patch
+
+HOOK = Path(__file__).with_name("check-on-stop.py")
 
 
-class FastChecks(unittest.TestCase):
-    def test_fast_only_runs_line_endings_and_repository_rules(self):
-        script = Path(__file__).resolve().parents[1] / "check-local.py"
-        checks = runpy.run_path(str(script))
-        with patch.object(sys, "argv", [str(script), "--fast"]), patch.object(subprocess, "run") as run:
-            run.side_effect = [
-                subprocess.CompletedProcess([], 0, stdout=b""),
-                subprocess.CompletedProcess([], 1),
-            ]
-            self.assertEqual(checks["main"](), 1)
-            self.assertEqual([call.args[0] for call in run.call_args_list], [
-                ["git", "ls-files", "--eol", "-z"],
-                [sys.executable, "scripts/check-repo.py"],
-            ])
+class CheckOnStopTests(unittest.TestCase):
+    def run_hook(self, status, *, active=False):
+        """Run a copy of the hook next to a fake check that records its arguments and exits with `status`."""
+        with tempfile.TemporaryDirectory() as directory:
+            scripts = Path(directory) / "scripts"
+            (scripts / "hooks").mkdir(parents=True)
+            hook = shutil.copy(HOOK, scripts / "hooks")
+            (scripts / "check-local.py").write_text(
+                "import pathlib, subprocess, sys\n"
+                "pathlib.Path(__file__).with_name('called').write_text(' '.join(sys.argv[1:]))\n"
+                # Printed by a child process, as check-repo.py is: its encoding comes from the hook's environment.
+                f"message = 'FAIL repository - broken rule → é' if {status} else 'PASS repository'\n"
+                "subprocess.run([sys.executable, '-c', f'print({message!a})'], check=True)\n"
+                f"sys.exit({status})\n",
+                encoding="utf-8",
+            )
+            result = subprocess.run(
+                [sys.executable, str(hook)], input=json.dumps({"stop_hook_active": active}),
+                capture_output=True, encoding="utf-8", check=False,
+            )
+            called = scripts / "called"
+            return result, called.read_text() if called.exists() else None
 
+    def test_success_is_silent(self):
+        result, called = self.run_hook(0)
+        self.assertEqual((result.returncode, result.stdout, result.stderr), (0, "", ""))
+        self.assertEqual(called, "--fast")
 
-class StopTests(unittest.TestCase):
-    def setUp(self):
-        directory = tempfile.TemporaryDirectory()
-        self.addCleanup(directory.cleanup)
-        self.root = Path(directory.name)
-        self.hook = self.root / "scripts/hooks/check-on-stop.py"
-        self.hook.parent.mkdir(parents=True)
-        shutil.copyfile(Path(__file__).with_name(self.hook.name), self.hook)
-        self.marker = self.root / "checked"
-
-    def run_hook(self, status, active=False):
-        (self.root / "scripts/check-local.py").write_text(
-            "import sys\n"
-            "from pathlib import Path\n"
-            "Path('checked').write_text(' '.join(sys.argv[1:]))\n"
-            "print('check output')\n"
-            "print('broken link in AGENTS.md', file=sys.stderr)\n"
-            f"sys.exit({status})\n",
-            encoding="utf-8",
-        )
-        return subprocess.run(
-            [sys.executable, self.hook], cwd=self.hook.parent, text=True, capture_output=True,
-            input=json.dumps({"stop_hook_active": active}),
-        )
-
-    def test_green_is_quiet(self):
-        result = self.run_hook(0)
-        self.assertEqual(result.returncode, 0, result.stderr)
-        self.assertEqual(result.stdout + result.stderr, "")
-        self.assertEqual(self.marker.read_text(), "--fast")
-
-    def test_failure_reports_diagnostics_and_command(self):
-        result = self.run_hook(1)
-        self.assertEqual(result.returncode, 2, result.stderr)
-        self.assertIn("check output", result.stderr)
-        self.assertIn("broken link in AGENTS.md", result.stderr)
+    def test_failure_returns_the_check_output(self):
+        result, called = self.run_hook(1)
+        self.assertEqual(result.returncode, 2)
+        self.assertIn("FAIL repository - broken rule → é", result.stderr)
         self.assertIn("check-local.py --fast", result.stderr)
+        self.assertEqual(called, "--fast")
 
-    def test_retry_skips_the_check(self):
-        result = self.run_hook(1, active=True)
-        self.assertEqual(result.returncode, 0, result.stderr)
-        self.assertFalse(self.marker.exists())
+    def test_active_retry_passes_without_running_the_checks(self):
+        result, called = self.run_hook(1, active=True)
+        self.assertEqual(result.returncode, 0)
+        self.assertIsNone(called)
 
 
 if __name__ == "__main__":

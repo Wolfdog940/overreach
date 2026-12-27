@@ -16,6 +16,7 @@ public struct TodayCompletedSession: Identifiable, Hashable, Sendable {
     public let title: String
     public let date: String
     public let reference: Reference
+    public let recordedSports: [RecordedSport]
 }
 
 public struct TodayWeek: Hashable, Sendable {
@@ -24,6 +25,8 @@ public struct TodayWeek: Hashable, Sendable {
         /// Narrow weekday: "M", "T", "W"…
         public let label: String
         public let state: WeekDayState
+        public let runBadge: WeekRunBadge?
+        public let recordedSports: [RecordedSport]
         public let isToday: Bool
         /// A small dot: a rest day of the strength rotation that suits an easy run. Nothing is planned for it.
         public let hasRunWindow: Bool
@@ -78,29 +81,37 @@ extension TodayWeek {
 
     static func make(
         _ progress: WeekProgress?, today: Today, completedSessions: [TodayCompletedSession] = [],
-        plannedOccurrences: [TodayPlannedOccurrence] = [],
-        calendar: Calendar, format: Format
+        plannedOccurrences: [TodayPlannedOccurrence] = [], recordedDays: [RecordedDay] = [],
+        calendar: Calendar, format: Format, strengthAvailable: Bool = true
     ) -> Self? {
         guard let progress else { return nil }
+        let recordedByDay = Dictionary(uniqueKeysWithValues: recordedDays.map { ($0.day, $0) })
+        let recordedDayKeys = Set(recordedByDay.keys)
         let style = Date.FormatStyle(locale: format.locale, calendar: calendar, timeZone: calendar.timeZone)
         let days = progress.days.map { day in
             let label = day.day.startDate(in: calendar).formatted(style.weekday(.narrow))
             let full = day.day.startDate(in: calendar).formatted(style.weekday(.wide))
             // A window is for days with nothing planned or done; it never hides what the plan says.
+            let sports = recordedByDay[day.day]?.recordedSports ?? []
+            let state = day.displayState(recorded: sports)
+            let badge = day.displayRunBadge(recorded: sports)
             let window = today.runWindowDays.contains(day.day) && day.done == .nothing && !day.isPlanned
+                && sports.isEmpty
             let windowNote = window ? ". " + L10n.text("Good day for an easy run") : ""
             return DayCell(
-                id: day.day, label: label, state: day.displayState, isToday: day.isToday, hasRunWindow: window,
-                accessibilityLabel: day.displayState.accessibilityLabel(
-                    weekday: full, isToday: day.isToday
+                id: day.day, label: label, state: state, runBadge: badge, recordedSports: sports,
+                isToday: day.isToday, hasRunWindow: window,
+                accessibilityLabel: state.accessibilityLabel(
+                    weekday: full, isToday: day.isToday, recorded: sports, runBadge: badge
                 ) + windowNote
             )
         }
-        let planned = progress.sessionsPlanned
-        let fraction = planned > 0 ? min(1, Double(progress.sessionsDone) / Double(planned)) : 0
+        let planned = progress.runsPlanned + (strengthAvailable ? progress.strengthPlanned : 0)
+        let done = progress.runsDone + (strengthAvailable ? progress.strengthDone : 0)
+        let fraction = planned > 0 ? min(1, Double(done) / Double(planned)) : 0
         let split = progress.strengthPlanned + progress.runsPlanned
         let (strengthSegment, runSegment): (Double, Double) = if split > 0, planned > 0 {
-            (min(1, Double(progress.strengthDone) / Double(planned)),
+            (strengthAvailable ? min(1, Double(progress.strengthDone) / Double(planned)) : 0,
              min(1, Double(progress.runsDone) / Double(planned)))
         } else {
             (fraction, 0)
@@ -108,18 +119,41 @@ extension TodayWeek {
         return Self(
             days: days,
             blockTitle: progress.block.map { block in
-                block.name.map { L10n.format("{1} · week {2} of {3}", $0, block.week, block.weeks) }
-                    ?? L10n.format("{1} block · week {2} of {3}", block.focus.displayName, block.week, block.weeks)
+                let style = Date.FormatStyle(locale: format.locale, calendar: calendar, timeZone: calendar.timeZone)
+                    .day().month(.abbreviated).year()
+                let range = L10n.format("{1}–{2}", block.start.startDate(in: calendar).formatted(style),
+                                        block.end.startDate(in: calendar).formatted(style))
+                let title = block.name ?? L10n.format("{1} block", block.focus.displayName)
+                return L10n.format("{1} · week {2} of {3} · {4}", title, block.week, block.weeks, range)
             },
             fraction: fraction, strengthSegment: strengthSegment, runSegment: runSegment,
-            summary: summary(progress), session: session(today, progress: progress, format: format),
+            summary: summary(progress, recordedDays: recordedDayKeys, strengthAvailable: strengthAvailable),
+            session: session(today, progress: progress, format: format),
             completedSessions: completedSessions, plannedOccurrences: plannedOccurrences
         )
     }
 
-    private static func summary(_ progress: WeekProgress) -> String {
+    static func recordedCardio(
+        _ activities: [CardioActivity], now: Date, calendar: Calendar, format: Format
+    ) -> [CardioActivitySummary] {
+        guard let week = calendar.dateInterval(of: .weekOfYear, for: now) else { return [] }
+        return activities.filter { $0.startedAt >= week.start && $0.startedAt <= now }
+            .sorted { $0.startedAt > $1.startedAt }
+            .map { CardioActivitySummary($0, format: format) }
+    }
+
+    private static func summary(
+        _ progress: WeekProgress, recordedDays: Set<CalendarDay>, strengthAvailable: Bool
+    ) -> String {
+        if !strengthAvailable {
+            return progress.runsPlanned > 0
+                ? L10n.format("Strength history unavailable · {1} of {2} runs", progress.runsDone, progress.runsPlanned)
+                : L10n.text("Strength history unavailable")
+        }
         guard progress.sessionsPlanned > 0 else {
-            let done = progress.days.filter { [.strength, .run, .both].contains($0.done) }.count
+            let done = progress.days.count {
+                recordedDays.contains($0.day)
+            }
             return done > 0 ? L10n.format("Days trained this week: {1}", done) : L10n.text("Nothing planned this week")
         }
         let count = L10n.format("{1} of {2} sessions", progress.sessionsDone, progress.sessionsPlanned)
@@ -155,5 +189,27 @@ extension TodayWeek {
             kind: .run, title: L10n.format("Easy run · {1} min", adjustment.minutes), detail: nil, tag: .adjusted,
             originalTitle: adjustment.original.calendarTitle(format: format), occurrence: run.occurrence
         )
+    }
+}
+
+extension TodayModel {
+    /// The blocks Today may stack (ADR-0041, rule 3). Everything else lives on a pushed screen.
+    public enum Block: Hashable, Sendable { case hero, scheduledPlan, pendingPrompt, linkRow }
+
+    /// The most blocks Today shows at once.
+    public static let blockBudget = 4
+
+    public var visibleBlocks: [Block] { visibleBlocks(continuing: nil) }
+
+    public func visibleBlocks(continuing workout: WorkoutContinuation?) -> [Block] {
+        guard showsTrainingGuidance else { return [.hero, .linkRow] }
+        var blocks: [Block] = [.hero]
+        if yourWeek != nil || scheduledStrengthToday != nil || !scheduledRunsToday.isEmpty
+            || !optionalRoutineExtras.isEmpty || !recordedCardioThisWeek.isEmpty {
+            blocks.append(.scheduledPlan)
+        }
+        if pendingPrompt(continuing: workout) != nil { blocks.append(.pendingPrompt) }
+        if !links.isEmpty { blocks.append(.linkRow) }
+        return blocks
     }
 }

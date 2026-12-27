@@ -203,6 +203,20 @@ Refs: [ACSM 2026](https://pmc.ncbi.nlm.nih.gov/articles/PMC12965823/),
 [Plotkin et al. 2022](https://doi.org/10.7717/peerj.14142),
 [Chaves et al. 2024](https://pubmed.ncbi.nlm.nih.gov/38286426/). Reviewed 2026-11-20.
 
+### `linear-effort-hold` — heuristic
+In a linear-load scheme with an ongoing history, keep the load when every planned rep was done but a set was more
+than 0.5 RPE above the target. Such a session still counts towards the 3-session, 10 % reset in
+[`stall-heuristics`](#stall-heuristics--heuristic), and the reset then names high effort or missing reps. The
+tolerance, the session count and the reset size are product heuristics; no source checked validates them.
+Helms et al. changed the load of the next set by 2 % for each 0.5 RPE outside a target range, within a supervised
+8-week trial in 21 trained men; that is a between-set rule, so it only supports using effort to guide load.
+ACSM 2026 reports insufficient data on whether intrasession autoregulation affects strength. The wording reports
+what was logged and names no cause. It remains uncertain whether holding beats a smaller increase, and logged RPE
+can be wrong (`rir-estimation`).
+Refs: [Helms et al. 2018, load trial](https://doi.org/10.3389/fphys.2018.00247) (read),
+[ACSM 2026](https://pmc.ncbi.nlm.nih.gov/articles/PMC12965823/) (first part of the full text read).
+Reviewed 2026-12-27.
+
 ### `equipment-adjusted-target` — heuristic
 For a selectable load, match the estimated demand of each planned set at its target effort, within the
 active rep range. Keep fixed reps in fixed-rep schemes and label differences in demand. The strength estimate
@@ -210,6 +224,7 @@ and rep rounding are product heuristics. The double-progression rule also holds 
 the next increment at the bottom of the range would raise estimated demand by more than 5%.
 See [ADR-0050](adr/0050-strength-targets-for-available-equipment.md)
 and [rep or load progression](#progression-load-or-reps). Reviewed 2026-12-02.
+**At the rep ceiling.** In [S.A and S.C](coaching-findings.md#strength), reaching 12 curl reps at 20 kg exhausts the range. The 25 kg setting exists but exceeds the demand check even at eight reps. Reaching the upper rep count alone cannot promise a load increase.
 
 ### `progression-load-or-reps` — moderate
 Progressing by adding reps at a fixed load and by adding load at fixed reps gave similar hypertrophy and
@@ -459,8 +474,11 @@ Reviewed 2026-11-21.
 
 ### `stall-heuristics` — heuristic
 Stall = no e1RM gain > 1 % over the last 3 exposures vs the 6 before, with ≥ 2 missed targets. Linear reset
-−10 % after 3 misses. Suggest microloading when all target loads were reached and the miss was by one rep.
-Skip that suggestion after a recent equipment adjustment. Variation swap is 3–4 weeks.
+−10 % after 3 misses. A stalled lift leads with a rep-range option (linear → double progression, else a new rep
+range). After it, ask whether smaller load increments are available, only when the latest miss reached every target
+load and was exactly one rep short, the configured step is at least 2 kg, and no target in the last 3 exposures was
+adjusted to the equipment. The question is advice: a configured step does not show that smaller plates exist, so no
+setting changes. The order, the one-rep and 2 kg conditions are product heuristics. Variation swap is 3–4 weeks.
 Applying a suggestion from Plan: linear → double progression keeps the sets and uses the current reps as the floor
 (5 → 5–7, 8 → 8–12); a new rep range moves 2 reps heavier when the floor stays at 3 or more (8–12 → 6–10), else lighter.
 Current stall assessments require a progression-eligible exposure in the last 28 days. Deload and Plan signals
@@ -475,6 +493,16 @@ for a threshold. Refs: [Nuckols 2023](https://www.strongerbyscience.com/plateaus
 [RP volume landmarks](https://rpstrength.com/blogs/articles/training-volume-landmarks-muscle-growth).
 Reviewed 2026-12-11: confirmed heuristic status, recorded alternative explanations; see the
 [source pass](#strength-source-pass-2026-12-11).
+**Equipment check.** A repeat at 100 kg and a 10% reset to 90 kg both fit a 2.5 kg grid, while a 1.25 kg step
+needs equipment the app cannot verify. Plan therefore asks before reducing the jump and offers the rep range first.
+See [S.P](coaching-findings.md#strength).
+Reviewed 2026-12-27 (increment check). Read for this change: most of the
+[Plotkin et al. 2022](https://pmc.ncbi.nlm.nih.gov/articles/PMC9528903/) full text (load versus rep progression in
+trained adults over 8 weeks, 38 completing; both worked, and it did not test stalled lifters or increment size); the
+first part of the [ACSM 2026](https://pmc.ncbi.nlm.nih.gov/articles/PMC12965823/) full text, which does not settle how
+to size a load step in that part; and [Nuckols 2023](https://www.strongerbyscience.com/plateaus-training-intensity/),
+which discusses muscle-growth plateaus and does not address small increments. One web search found no trial of
+microloading. Which option gets a stalled lifter progressing sooner remains uncertain.
 
 ### `rpe-creep` — heuristic
 Same load and reps over 3 exposures with RPE up ≥ 1 point → accumulated fatigue signal (weight 1).
@@ -999,6 +1027,7 @@ as an ambition and never used to set the easy pace. The time limits, cutoffs and
 product defaults. Talk-test studies support the intensity cue. HRV-guided endurance research supports considering
 individual changes but does not validate these specific wearable or dosing cutoffs. Reviewed 2026-11-20.
 [Talk-test study](https://pubmed.ncbi.nlm.nih.gov/18277826/) · [Individual endurance training trial](https://pubmed.ncbi.nlm.nih.gov/26909534/) · [Single-session running exposure cohort](https://bjsm.bmj.com/content/59/17/1203)
+**Spacing and effort.** In [the two rotation histories](coaching-findings.md#recovery) the calendar establishes a window between lifts. It cannot establish fresh legs. The optional example and the logged session target can differ. The accompanying explanation should name the scheduling constraint and any reported limitation.
 
 ### `run-walk-progression` — heuristic
 
@@ -1035,6 +1064,7 @@ advice: pain that persists belongs with a clinician. Decision record: [ADR-0043]
 The AI plan import preview applies the same `SessionCeiling` check to the runs a plan adds, as a warning that does not
 block the import ([ADR-0054](adr/0054-hybrid-plans-from-ai.md)).
 [Single-session spike cohort](https://doi.org/10.1136/bjsports-2024-109380) · [Graded novice programme trial](https://doi.org/10.1177/0363546507307505) · [Weekly progression cohort](https://www.jospt.org/doi/10.2519/jospt.2014.5164) · [Pain-monitoring model trial](https://doi.org/10.1177/0363546506298279)
+**What the file establishes.** [The sparse and continuous recordings](coaching-findings.md#running) both end at 2 km. The sparse file supports the total, while the continuous control supplies the run block and symptom answers. Keep an absent report separate from a recorded zero. The words “without reported pain” describe the filter. They cannot establish that the athlete experienced none.
 
 ### `single-session-ceiling` — limited
 
@@ -1097,6 +1127,7 @@ leaves the rotation in place. An explicit strength rest day, a pending race toda
 strength work already recorded today suppresses the opt-in. Reduced volume and effort are used in deload practice.
 The studies support neither the exact thresholds nor prescribing this example from HRV. Reviewed 2026-11-21.
 [Deload consensus](https://doi.org/10.1186/s40798-023-00633-0) · [Athlete survey](https://pubmed.ncbi.nlm.nih.gov/38499934/) · [Repetitions in reserve](https://pubmed.ncbi.nlm.nih.gov/27531969/)
+**Workout entry.** A light example is a reference. In [the short-sleep case](coaching-findings.md#recovery), the routine still opens at RPE 9. A distinct, active leg-response ceiling enters the logger and prevents an increase even after two easy sets. The replay verifies the handoff and leaves the optimal target open.
 
 ### `plan-adherence` — heuristic
 A break is 14 days without strength sessions; low adherence is under two thirds of planned sessions over the last
@@ -1137,6 +1168,7 @@ re-plans a whole hybrid week, and none uses a traffic-light streak, so the strea
 30-minute cap are product defaults (`WeekReplanner.Settings`).
 Refs: [Düking et al. 2021](https://doi.org/10.1016/j.jsams.2021.04.012) ·
 [Manresa-Rocamora et al. 2021](https://doi.org/10.3390/ijerph181910299). Reviewed 2026-12-08.
+**Placement and dose.** [The two race weeks](coaching-findings.md#running) differ by one slot. With Wednesday open, the planner can place all 45 minutes of intervals after ten days with no recorded running. The check protects the calendar. No estimate of tolerated intensity follows from an open day. A week without a proposed edit can still contain missed work.
 
 ## Readiness
 
@@ -1329,6 +1361,7 @@ Sick in the check-in → red (see `illness-return`). No signal → green; one or
 least one of HRV or resting HR → red. Subjective and sleep signals alone never make it red. Nothing to judge
 (no baseline, no sleep, no check-in) → unknown. Phase-aware baselines for naturally cycling users (ADR-0009)
 are not applied yet. All thresholds configurable. Reviewed 2026-11-19.
+**Signal priority.** The [paired readouts](coaching-findings.md#recovery) put a single low night beside a low week. Adding a short night or a raised resting pulse to the low week changes the action. Identify the additional observation when explaining it. Green with too few comparable readings leaves that metric unresolved. Rest advice and an enforced session limit are separate observations.
 
 #### Why narrative review (#652, 2026-12-12)
 
